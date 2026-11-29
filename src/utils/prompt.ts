@@ -1,9 +1,43 @@
 import type { CommitType } from "./config-types.js";
 
+const localeNames: Record<string, string> = {
+  cs: "Czech",
+  de: "German",
+  en: "English",
+  es: "Spanish",
+  fr: "French",
+  it: "Italian",
+  ja: "Japanese",
+  ko: "Korean",
+  nl: "Dutch",
+  pl: "Polish",
+  pt: "Portuguese",
+  ru: "Russian",
+  sk: "Slovak",
+  sv: "Swedish",
+  tr: "Turkish",
+  uk: "Ukrainian",
+  zh: "Chinese",
+};
+
+export const describeCommitLocale = (locale: string): string => {
+  const normalized = locale.trim().toLowerCase().replace(/_/g, "-");
+  const language = normalized.split("-")[0] ?? normalized;
+  const name = localeNames[language];
+  return name ? `${name} (locale code: ${locale})` : `locale code ${locale}`;
+};
+
+const isEnglishLocale = (locale: string) => /^en([-_]|$)/i.test(locale.trim());
+
 // Language rule is imperative + negative: it must override the tendency of
 // models to mirror the language of the code/comments in the diff.
-export const languageRule = (locale: string) =>
-  `Message language: ${locale}. The commit message MUST be written entirely in "${locale}", even if the code, comments, or strings in the diff use a different language. Never write in another language.`;
+export const languageRule = (locale: string) => {
+  const label = describeCommitLocale(locale);
+  if (isEnglishLocale(locale)) {
+    return "Message language: English. The commit message MUST be written entirely in English. Do not write the subject or body in any other language.";
+  }
+  return `Message language: ${label}. The commit message MUST be written entirely in ${label}. Do not write the subject or body in any other language. When the format uses a conventional-commit type prefix or a gitmoji, keep that prefix/emoji in ASCII and translate only the description text.`;
+};
 
 const commitTypeFormats: Record<CommitType, string> = {
   plain: "<commit message>",
@@ -37,7 +71,7 @@ const conventionalTypePrompt = `Choose a type from the type-to-description JSON 
   conventionalTypeDescriptions,
   null,
   2,
-)}`;
+)}\nUse fix for corrected behavior and feat only for a new user-facing capability.\nUse refactor for internal restructuring and chore for maintenance, tests, or specifications.\nNever mark a commit as breaking unless the staged changes clearly break a public API.`;
 
 const commitTypes: Record<CommitType, string> = {
   plain: "",

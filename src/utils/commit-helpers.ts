@@ -1,13 +1,27 @@
 import { styleText } from "node:util";
 import { KnownError } from "./error.js";
-import { isInteractive } from "./headless.js";
+import { isInteractive as defaultIsInteractive } from "./headless.js";
+
+export type CommitPromptDependencies = {
+  select: (options: any) => Promise<any>;
+  text: (options: any) => Promise<any>;
+  isCancel: (value: unknown) => boolean;
+  isInteractive: () => boolean;
+};
+
+const loadPromptDependencies = async (): Promise<CommitPromptDependencies> => {
+  const { select, text, isCancel } = await import("@clack/prompts");
+  return { select, text, isCancel, isInteractive: defaultIsInteractive };
+};
 
 export const getCommitMessage = async (
   messages: string[],
   skipConfirm: boolean,
   copyToClipboard: boolean,
+  providedDependencies?: CommitPromptDependencies,
 ): Promise<string | null> => {
-  const { select, text, isCancel } = await import("@clack/prompts");
+  const { select, text, isCancel, isInteractive } =
+    providedDependencies ?? (await loadPromptDependencies());
 
   // Single message case
   if (messages.length === 1) {
@@ -48,7 +62,8 @@ export const getCommitMessage = async (
     const edited = await text({
       message: "Edit commit message:",
       initialValue: message,
-      validate: (value) => (value?.trim() ? undefined : "Commit message cannot be empty"),
+      validate: (value: string | undefined) =>
+        value?.trim() ? undefined : "Commit message cannot be empty",
     });
 
     return isCancel(edited) ? null : edited;

@@ -10,6 +10,13 @@ const commitTypes = [
 
 export type CommitType = (typeof commitTypes)[number];
 
+export const withDescription = (type: CommitType, includeDescription: boolean): CommitType => {
+  if (!includeDescription) return type;
+  return type === "conventional" || type === "conventional+body"
+    ? "conventional+body"
+    : "subject+body";
+};
+
 const { hasOwnProperty } = Object.prototype;
 export const hasOwn = (object: unknown, key: PropertyKey) => hasOwnProperty.call(object, key);
 
@@ -83,6 +90,15 @@ const configParsers = {
     parseAssert("max-length", /^\d+$/.test(maxLength), "Must be an integer");
     const parsed = Number(maxLength);
     parseAssert("max-length", parsed >= 20, "Must be greater than 20 characters");
+    return parsed;
+  },
+  "max-output-tokens"(maxOutputTokens?: string) {
+    if (!maxOutputTokens) {
+      return 2048;
+    }
+    parseAssert("max-output-tokens", /^\d+$/.test(maxOutputTokens), "Must be an integer");
+    const parsed = Number(maxOutputTokens);
+    parseAssert("max-output-tokens", parsed >= 1, "Must be greater than 0");
     return parsed;
   },
 } as const;

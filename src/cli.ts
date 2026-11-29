@@ -68,6 +68,11 @@ cli(
         alias: "n",
         default: false,
       },
+      description: {
+        type: Boolean,
+        description: "Include a generated commit message body",
+        default: false,
+      },
       prompt: {
         type: String,
         description:
@@ -106,8 +111,9 @@ cli(
         argv.flags.yes,
         argv.flags.clipboard,
         argv.flags.noVerify,
+        argv.flags.description,
         argv.flags.prompt,
-        rawArgv,
+        rawArgv.filter((argument) => argument !== "--description"),
       );
     }
   },

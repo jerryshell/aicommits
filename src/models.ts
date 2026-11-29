@@ -6,12 +6,7 @@ import crypto from "crypto";
 import { CURRENT_LABEL_FORMAT } from "./utils/constants.js";
 import { isCancel, spinner } from "@clack/prompts";
 import { fileExists } from "./utils/fs.js";
-
-interface ModelObject {
-  id?: string;
-  name?: string;
-  type?: string;
-}
+import { resolveProvider, type ModelEntry } from "./utils/providers.js";
 
 interface FetchModelsResult {
   models: string[];
@@ -73,24 +68,35 @@ const writeCache = async (key: string, data: FetchModelsResult): Promise<void> =
 };
 
 // Generic OpenAI-compatible filter: keep chat/language models only
-const isChatModel = (model: ModelObject) =>
+const isChatModel = (model: ModelEntry) =>
   !model.type || model.type === "chat" || model.type === "language";
 
-const fetchModels = async (baseUrl: string, apiKey: string): Promise<FetchModelsResult> => {
-  const cacheKey = getCacheKey(baseUrl);
+export const orderModels = (models: string[], defaults: string[] = []): string[] => [
+  ...defaults.filter((model) => models.includes(model)),
+  ...models.filter((model) => !defaults.includes(model)),
+];
+
+export const fetchModels = async (baseUrl: string, apiKey: string): Promise<FetchModelsResult> => {
+  const preset = resolveProvider(baseUrl);
+  const modelsPath = preset.modelsPath ?? "/models";
+  const cacheKey = getCacheKey(`${baseUrl}${modelsPath}`);
+  const shouldCache = preset.cacheModels !== false;
   const now = Date.now();
 
-  const cached = await readCache(cacheKey);
-  if (cached && now - cached.timestamp < CACHE_DURATION) {
-    return cached.data;
+  if (shouldCache) {
+    const cached = await readCache(cacheKey);
+    if (cached && now - cached.timestamp < CACHE_DURATION) {
+      return cached.data;
+    }
   }
 
   try {
-    const response = await fetch(`${baseUrl}/models`, {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-      },
-    });
+    const headers: Record<string, string> = preset.modelsHeaders?.(apiKey) ?? {};
+    if (!preset.modelsHeaders && apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+
+    const response = await fetch(`${baseUrl}${modelsPath}`, { headers });
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -99,14 +105,20 @@ const fetchModels = async (baseUrl: string, apiKey: string): Promise<FetchModels
     const data = await response.json();
 
     // Some APIs return { data: [...] }, others return the array directly
-    const modelsArray: ModelObject[] = (data.data ? data.data : data) || [];
-    const models = modelsArray
-      .filter(isChatModel)
-      .map((model) => model.id || model.name)
-      .filter(Boolean) as string[];
+    const modelsArray: ModelEntry[] = (data.data ? data.data : data) || [];
+    const models = Array.from(
+      new Set(
+        preset.modelsFilter
+          ? preset.modelsFilter(modelsArray)
+          : modelsArray
+              .filter(isChatModel)
+              .map((model) => model.id || model.name)
+              .filter((id): id is string => Boolean(id)),
+      ),
+    );
 
     const result = { models };
-    if (models.length > 0) {
+    if (shouldCache && models.length > 0) {
       await writeCache(cacheKey, result);
     }
     return result;
@@ -193,20 +205,24 @@ export const selectModel = async (
   apiKey: string,
   currentModel?: string,
 ): Promise<string | null> => {
+  const preset = resolveProvider(baseUrl);
   const s = spinner();
   s.start("Fetching available models...");
   const result = await fetchModels(baseUrl, apiKey);
   if (result.error) {
     console.error(`Failed to fetch models: ${result.error}`);
   }
-  s.stop(`${result.models.length} models available`);
+  const defaults = preset.defaultModels ?? [];
+  const availableModels =
+    result.models.length > 0 ? orderModels(result.models, defaults) : defaults;
+  s.stop(`${availableModels.length} models available`);
 
   let selectedModel: string | null = null;
 
-  if (result.models.length > 0) {
+  if (availableModels.length > 0) {
     const { select, text, isCancel: isPromptCancel } = await import("@clack/prompts");
 
-    let modelOptions = prepareModelOptions(result.models, currentModel);
+    let modelOptions = prepareModelOptions(availableModels, currentModel);
 
     // Limit to max 10 models to prevent UI breaking in terminals
     const maxModels = 10;
@@ -227,7 +243,7 @@ export const selectModel = async (
     if (isPromptCancel(modelChoice)) return null;
 
     if (modelChoice === "search") {
-      const searchChoice = await handleSearch(result.models, select, text, isPromptCancel);
+      const searchChoice = await handleSearch(availableModels, select, text, isPromptCancel);
       if (searchChoice === null) return null;
       modelChoice = searchChoice;
     }

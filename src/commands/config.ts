@@ -2,6 +2,7 @@ import { command } from "cleye";
 import { hasOwn } from "../utils/config-types.js";
 import { getConfig, setConfigs } from "../utils/config-runtime.js";
 import { KnownError, handleCommandError } from "../utils/error.js";
+import { resolveProvider } from "../utils/providers.js";
 
 export default command(
   {
@@ -25,6 +26,7 @@ export default command(
         }
         if (config.OPENAI_BASE_URL) {
           console.log("Base URL:", config.OPENAI_BASE_URL);
+          console.log("Provider:", resolveProvider(config.OPENAI_BASE_URL).label);
         }
         if (config.OPENAI_MODEL) {
           console.log("Model:", config.OPENAI_MODEL);

@@ -3,11 +3,12 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { z } from "zod";
-import { KnownError } from "./error.js";
+import { isInvalidJsonResponseError, isModelUnavailableError, toKnownError } from "./error.js";
 import type { CommitType, ValidConfig } from "./config-types.js";
 import { generatePrompt, generateDescriptionPrompt, languageRule } from "./prompt.js";
 import { isHeadless } from "./headless.js";
 import {
+  getFallbackModel,
   getProviderHeaders,
   getReasoningSettings,
   resolveProvider,
@@ -32,13 +33,13 @@ const makeProvider = (baseUrl: string, apiKey: string, headers?: Record<string, 
   if (preset.anthropicBaseUrl) {
     const openaiProvider = createOpenAICompatible({
       name: preset.id,
-      apiKey,
+      apiKey: apiKey || undefined,
       baseURL: baseUrl,
       headers: requestHeaders,
       supportsStructuredOutputs: preset.supportsStructuredOutputs,
     });
     const anthropicProvider = createAnthropic({
-      apiKey,
+      apiKey: apiKey || undefined,
       baseURL: preset.anthropicBaseUrl,
       headers: requestHeaders,
     });
@@ -50,7 +51,7 @@ const makeProvider = (baseUrl: string, apiKey: string, headers?: Record<string, 
     ? createOpenAI({ apiKey })
     : createOpenAICompatible({
         name: "custom",
-        apiKey,
+        apiKey: apiKey || undefined,
         baseURL: baseUrl,
         headers: requestHeaders,
       });
@@ -72,6 +73,7 @@ const shortenCommitMessage = async (
   timeout: number,
   locale: string,
   baseUrl: string,
+  maxOutputTokens: number,
 ) => {
   const { controller, timeoutId } = createAbortController(timeout);
   try {
@@ -83,6 +85,7 @@ const shortenCommitMessage = async (
       prompt: message,
       temperature: 0.2,
       maxRetries: 2,
+      maxOutputTokens: Math.min(maxOutputTokens, 512),
       ...getReasoningSettings(baseUrl),
       abortSignal: controller.signal,
     });
@@ -102,6 +105,7 @@ type GenerateCommitMessageOptions = {
   maxLength: number;
   type: CommitType;
   timeout: number;
+  maxOutputTokens?: number;
   customPrompt?: string;
   headers?: Record<string, string>;
 };
@@ -116,6 +120,7 @@ export const generateCommitMessage = async ({
   maxLength,
   type,
   timeout,
+  maxOutputTokens = 2048,
   customPrompt,
   headers,
 }: GenerateCommitMessageOptions) => {
@@ -136,6 +141,7 @@ export const generateCommitMessage = async ({
         prompt: `${languageRule(locale)}\n\n${diff}`,
         temperature: 0.4,
         maxRetries: 2,
+        maxOutputTokens,
         ...getReasoningSettings(baseUrl),
         abortSignal: controller.signal,
       }),
@@ -167,6 +173,7 @@ export const generateCommitMessage = async ({
               timeout,
               locale,
               baseUrl,
+              maxOutputTokens,
             );
           } catch {
             return msg;
@@ -197,6 +204,7 @@ type GenerateCommitDescriptionOptions = {
   diff: string;
   timeout: number;
   maxLength: number;
+  maxOutputTokens?: number;
   customPrompt?: string;
   headers?: Record<string, string>;
 };
@@ -237,6 +245,7 @@ export const generateCommitDescription = async ({
   diff,
   timeout,
   maxLength,
+  maxOutputTokens = 2048,
   customPrompt,
   headers,
 }: GenerateCommitDescriptionOptions) => {
@@ -257,6 +266,7 @@ export const generateCommitDescription = async ({
         languageRule(locale) + "\n\nCommit message title:\n" + title + "\n\nCode diff:\n" + diff,
       temperature: 0.4,
       maxRetries: 2,
+      maxOutputTokens,
       ...getReasoningSettings(baseUrl),
       abortSignal: controller.signal,
     });
@@ -318,18 +328,20 @@ const getRateLimitMessage = (error: APICallError): string => {
 
 const throwApiCallError = (error: APICallError): never => {
   if (error.statusCode === 429) {
-    throw new KnownError(getRateLimitMessage(error));
+    throw toKnownError(getRateLimitMessage(error), error);
   }
 
   const upstreamMessage = getUpstreamErrorMessage(error);
   if (upstreamMessage) {
-    throw new KnownError(
+    throw toKnownError(
       `Provider request failed${error.statusCode ? ` (${error.statusCode})` : ""}: ${upstreamMessage}`,
+      error,
     );
   }
 
-  throw new KnownError(
+  throw toKnownError(
     "Provider failed to process your request. Try running the command again, or switch to a different model with `aicommits model`.",
+    error,
   );
 };
 
@@ -338,10 +350,11 @@ function handleGenerateError(error: unknown, model: string, timeout: number): ne
   if (RetryError.isInstance(error)) error = error.lastError;
 
   if (error instanceof DOMException && error.name === "AbortError") {
-    throw new KnownError(
+    throw toKnownError(
       "Request timed out after " +
         timeout / 1000 +
         " seconds. The API took too long to respond. Try again or use a different model.",
+      error,
     );
   }
 
@@ -350,7 +363,7 @@ function handleGenerateError(error: unknown, model: string, timeout: number): ne
   }
 
   if (NoSuchModelError.isInstance(error)) {
-    throw new KnownError(`Model "${model}" is not available or has been deprecated.`);
+    throw toKnownError(`Model "${model}" is not available or has been deprecated.`, error);
   }
 
   throw error;
@@ -368,7 +381,7 @@ type GenerateMessagesParams = {
 
 // Shared by the main command and the prepare-commit-msg hook: generate one or
 // more commit messages (title, or title+description for body types).
-export const generateMessages = async (
+const generateMessagesOnce = async (
   config: ValidConfig,
   { model, baseUrl, apiKey, diff, timeout, customPrompt, headers }: GenerateMessagesParams,
 ): Promise<string[]> => {
@@ -383,6 +396,7 @@ export const generateMessages = async (
       maxLength: config["max-length"],
       type: config.type,
       timeout,
+      maxOutputTokens: config["max-output-tokens"],
       customPrompt,
       headers,
     });
@@ -396,6 +410,7 @@ export const generateMessages = async (
       diff,
       timeout,
       maxLength: config["max-length"],
+      maxOutputTokens: config["max-output-tokens"],
       customPrompt,
       headers,
     });
@@ -411,8 +426,31 @@ export const generateMessages = async (
     maxLength: config["max-length"],
     type: config.type,
     timeout,
+    maxOutputTokens: config["max-output-tokens"],
     customPrompt,
     headers,
   });
   return result.messages;
+};
+
+const isFallbackEligible = (error: unknown) =>
+  isModelUnavailableError(error) || isInvalidJsonResponseError(error);
+
+// Shared by the main command and the prepare-commit-msg hook. If the selected
+// model is unavailable (or returns unusable JSON), retry once with the
+// provider's fallback model.
+export const generateMessages = async (
+  config: ValidConfig,
+  params: GenerateMessagesParams,
+): Promise<string[]> => {
+  try {
+    return await generateMessagesOnce(config, params);
+  } catch (error) {
+    const fallbackModel = getFallbackModel(params.baseUrl, params.model);
+    if (!fallbackModel || !isFallbackEligible(error)) throw error;
+    if (shouldLogDebug()) {
+      console.error(`Falling back from ${params.model} to ${fallbackModel}`);
+    }
+    return generateMessagesOnce(config, { ...params, model: fallbackModel });
+  }
 };

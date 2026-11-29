@@ -5,7 +5,8 @@ AI-powered git commit message generator. Fork of [nutlope/aicommits](https://git
 ## Features and changes
 
 - **Structured output**: Uses Zod schemas + `Output.object()` to enforce JSON responses, eliminating parsing fragility from free-text LLM output.
-- **No reasoning tokens**: All LLM calls disable reasoning (`reasoning: "none"`, sent as `reasoning_effort: "none"` on OpenAI-compatible endpoints), skipping thinking tokens on models that support it.
+- **Bounded output**: `max-output-tokens` (default 2048) leaves room for reasoning models to finish instead of relying on provider defaults; override it with `aicommits config set max-output-tokens=4096`.
+- **Reasoning disabled where supported**: Providers that accept it receive `reasoning_effort: "none"`, skipping thinking tokens; Command Code omits the field because its models reject unsupported values.
 - **Large-diff summarization**: Diffs over 30 KB are condensed locally into a per-file skeleton (stat + key declarations) instead of sending truncated raw diff text, cutting tokens ~10× on big commits. Small diffs are sent verbatim.
 - **Interactive editing**: After generation, use the arrow keys to choose `Yes`, `Edit`, or `No`; `Edit` lets you revise the message before committing.
 - **Bun for dev, Node for prod**: Dev tooling uses Bun (faster builds, oxfmt, oxlint). Production binary targets Node.
@@ -56,12 +57,15 @@ bun run verify   # format check, lint, typecheck, and tests
 | `-y, --yes`             | Skip confirmation                                                               |
 | `-c, --clipboard`       | Copy message to clipboard instead of committing                                 |
 | `-n, --no-verify`       | Bypass pre-commit hooks                                                         |
+| `--description`         | Include a generated commit body (plain/conventional gain a body)                |
 | `-p, --prompt <text>`   | Custom prompt for the LLM                                                       |
 | `-x, --exclude <files>` | Files to exclude from AI analysis                                               |
 
 ## Providers
 
-Any OpenAI-compatible endpoint works: OpenAI, Groq, xAI, Together, Ollama, LM Studio, vLLM, or a custom server. `aicommits setup` offers presets for OpenAI and Command Code, then asks for the base URL and API key; pick **Custom** to use any other endpoint. Local endpoints (e.g. Ollama) can use an empty API key.
+Any OpenAI-compatible endpoint works. `aicommits setup` offers presets for **Command Code**, **OpenAI**, **Anthropic**, **Together AI**, **Groq**, **xAI**, **OpenRouter**, **Ollama**, and **LM Studio**, then prefills the endpoint, model list, and request timeout. Ollama and LM Studio need no API key. Pick **Custom** to use any other OpenAI-compatible endpoint (vLLM, a proxy, etc.).
+
+Hosted providers default to a 10-second request timeout; Command Code, Together AI, and local models get 60 seconds. Override it with `aicommits config set timeout=30000`.
 
 ### Command Code
 
@@ -81,4 +85,4 @@ The adapter handles Command Code's wire-protocol differences automatically:
 - `reasoning_effort` is omitted: Command Code rejects `"none"` and rejects any value on models that cannot disable thinking.
 - `CMD_ZDR=1` sends `x-cmd-zdr: 1` to enforce zero data retention.
 
-Other base URLs keep the generic OpenAI-compatible behavior.
+Other endpoints use their preset behavior; custom URLs keep the generic OpenAI-compatible behavior.

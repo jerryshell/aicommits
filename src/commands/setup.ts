@@ -52,7 +52,9 @@ export default command(
         message:
           preset.id === "commandcode"
             ? "Enter your Command Code API endpoint:"
-            : "Enter your OpenAI-compatible API endpoint:",
+            : preset.id === "custom"
+              ? "Enter your OpenAI-compatible API endpoint:"
+              : `Enter your ${preset.label} API endpoint:`,
         placeholder: initialBaseUrl || "https://api.example.com/v1",
         initialValue: initialBaseUrl,
         validate: (value) => {
@@ -73,9 +75,11 @@ export default command(
           ? `Enter your API key (leave empty to keep current: ${config.OPENAI_API_KEY.substring(0, 4)}****):`
           : preset.id === "commandcode"
             ? "Enter your Command Code API key (create one at https://commandcode.ai/studio):"
-            : "Enter your API key:",
+            : preset.requiresApiKey
+              ? `Enter your ${preset.label} API key:`
+              : "Enter your API key (optional for local endpoints):",
         validate: (value) => {
-          if (!value && !config.OPENAI_API_KEY) {
+          if (!value && !config.OPENAI_API_KEY && preset.requiresApiKey) {
             return "API key is required for this endpoint";
           }
           return;

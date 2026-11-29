@@ -4,6 +4,7 @@ import { copyToClipboard as copyMessage } from "../utils/clipboard.js";
 import { intro, outro, spinner } from "@clack/prompts";
 import { assertGitRepo, getStagedDiff, getDetectedMessage } from "../utils/git.js";
 import { getConfig, getGenerateParams } from "../utils/config-runtime.js";
+import { withDescription } from "../utils/config-types.js";
 import { generateMessages } from "../utils/openai.js";
 import { KnownError, handleCommandError } from "../utils/error.js";
 
@@ -23,6 +24,7 @@ export default async (
   skipConfirm: boolean,
   copyToClipboard: boolean,
   noVerify: boolean,
+  includeDescription: boolean,
   customPrompt: string | undefined,
   rawArgv: string[],
 ) =>
@@ -66,6 +68,7 @@ export default async (
       generate: generate?.toString(),
       type: commitType?.toString(),
     });
+    config.type = withDescription(config.type, includeDescription);
 
     const params = getGenerateParams(config);
     if (!params) {

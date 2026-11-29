@@ -11,6 +11,7 @@ import {
   type ConfigKeys,
   type RawConfig,
 } from "./config-types.js";
+import { getProviderTimeout, resolveProvider } from "./providers.js";
 
 const getConfigPath = () => path.join(os.homedir(), ".aicommits");
 
@@ -79,16 +80,20 @@ export const setConfigs = async (keyValues: [key: string, value: string][]) => {
   await fs.writeFile(getConfigPath(), ini.stringify(config), "utf8");
 };
 
-// Everything is an OpenAI-compatible endpoint: the only facts needed are
-// base URL + API key. Returns null when nothing is configured.
+// Returns null when nothing is configured. The provider preset supplies the
+// default model and request timeout when the config does not.
 export const getGenerateParams = (config: ValidConfig) => {
   if (!config.OPENAI_BASE_URL && !config.OPENAI_API_KEY) {
     return null;
   }
+
+  const baseUrl = config.OPENAI_BASE_URL || "https://api.openai.com/v1";
+  const preset = resolveProvider(baseUrl);
+
   return {
-    model: config.OPENAI_MODEL || "",
-    baseUrl: config.OPENAI_BASE_URL || "https://api.openai.com/v1",
+    model: config.OPENAI_MODEL || preset.defaultModels?.[0] || "",
+    baseUrl,
     apiKey: config.OPENAI_API_KEY || "",
-    timeout: config.timeout || 60_000,
+    timeout: getProviderTimeout(baseUrl, config.timeout),
   };
 };

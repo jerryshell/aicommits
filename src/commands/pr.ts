@@ -6,8 +6,8 @@ import { assertGitRepo } from "../utils/git.js";
 import { getConfig, getGenerateParams } from "../utils/config-runtime.js";
 import { generateText } from "ai";
 import { makeProvider } from "../utils/openai.js";
-import { getReasoningSettings } from "../utils/providers.js";
-import { KnownError, handleCommandError } from "../utils/error.js";
+import { getFallbackModel, getReasoningSettings } from "../utils/providers.js";
+import { isModelUnavailableError, KnownError, handleCommandError } from "../utils/error.js";
 import { isInteractive } from "../utils/headless.js";
 import { MAX_DIFF_LENGTH, DIFF_TRUNCATED_SUFFIX } from "../utils/constants.js";
 
@@ -167,29 +167,40 @@ export default command(
 
       const startTime = Date.now();
 
-      // Generate PR title
-      const titleResult = await generateText({
-        model: aiProvider(config.model) as any,
-        system:
-          "Generate a concise PR title based on the following git diff. The title should be under 72 characters.",
-        prompt: diff,
-        maxRetries: 2,
-        ...reasoningSettings,
-      });
+      const generateContent = async (model: string) => {
+        const titleResult = await generateText({
+          model: aiProvider(model) as any,
+          system:
+            "Generate a concise PR title based on the following git diff. The title should be under 72 characters.",
+          prompt: diff,
+          maxRetries: 2,
+          maxOutputTokens: 2048,
+          ...reasoningSettings,
+        });
 
-      const title = titleResult.text;
+        const bodyResult = await generateText({
+          model: aiProvider(model) as any,
+          system:
+            "Generate a concise PR description based on the following git diff. Format using Markdown with headings like ### Summary, ### Changes, ### Review Notes. Provide a high-level summary of the changes, what was implemented or fixed, and any specific details reviewers should consider. Avoid listing individual files.",
+          prompt: diff,
+          maxRetries: 2,
+          maxOutputTokens: 2048,
+          ...reasoningSettings,
+        });
 
-      // Generate PR body
-      const bodyResult = await generateText({
-        model: aiProvider(config.model) as any,
-        system:
-          "Generate a concise PR description based on the following git diff. Format using Markdown with headings like ### Summary, ### Changes, ### Review Notes. Provide a high-level summary of the changes, what was implemented or fixed, and any specific details reviewers should consider. Avoid listing individual files.",
-        prompt: diff,
-        maxRetries: 2,
-        ...reasoningSettings,
-      });
+        return { title: titleResult.text, body: bodyResult.text };
+      };
 
-      const body = bodyResult.text;
+      let content: { title: string; body: string };
+      try {
+        content = await generateContent(config.model);
+      } catch (error) {
+        const fallbackModel = getFallbackModel(baseUrl, config.model);
+        if (!fallbackModel || !isModelUnavailableError(error)) throw error;
+        content = await generateContent(fallbackModel);
+      }
+
+      const { title, body } = content;
 
       const endTime = Date.now();
       const duration = Math.round((endTime - startTime) / 1000);
