@@ -32,6 +32,7 @@ cd aicommits
 bun install
 bun run build
 bun link
+bun run verify   # format check, lint, typecheck, and tests
 ```
 
 ## Commands

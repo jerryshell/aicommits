@@ -64,7 +64,9 @@ describe("summarizeDiff", () => {
 
   test("caps output at budget and marks omitted files", async () => {
     const manyFiles = Array.from({ length: 200 }, (_, i) => {
-      const lines = Array.from({ length: 20 }, (_, j) => `+void fn${i}_${j}(void);`).join("\n");
+      const lines = Array.from({ length: 20 }, (__unused, j) => `+void fn${i}_${j}(void);`).join(
+        "\n",
+      );
       return `diff --git a/f${i}.h b/f${i}.h\nnew file mode 100644\n--- /dev/null\n+++ b/f${i}.h\n@@ -0,0 +1,20 @@\n+#define F${i} 1\n${lines}`;
     }).join("\n");
     const out = summarizeDiff(manyFiles);

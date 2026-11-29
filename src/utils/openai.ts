@@ -93,7 +93,7 @@ const shortenCommitMessage = async (
   }
 };
 
-export type GenerateCommitMessageOptions = {
+type GenerateCommitMessageOptions = {
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -153,6 +153,8 @@ export const generateCommitMessage = async ({
     const MAX_SHORTEN_RETRIES = 3;
     for (let retry = 0; retry < MAX_SHORTEN_RETRIES; retry++) {
       let needsShortening = false;
+      // Sequential on purpose: each round shortens the previous round's output.
+      // oxlint-disable-next-line eslint/no-await-in-loop
       const shortenedMessages = await Promise.all(
         messages.map(async (msg) => {
           if (msg.length <= maxLength) return msg;
@@ -187,7 +189,7 @@ export const generateCommitMessage = async ({
   }
 };
 
-export type GenerateCommitDescriptionOptions = {
+type GenerateCommitDescriptionOptions = {
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -272,15 +274,15 @@ export const generateCommitDescription = async ({
   }
 };
 
+const messageFrom = (value: unknown): string | undefined => {
+  if (!value || typeof value !== "object") return undefined;
+  const body = value as { error?: { message?: unknown }; message?: unknown };
+  const message = body.error?.message ?? body.message;
+  return typeof message === "string" && message.length > 0 ? message : undefined;
+};
+
 const getUpstreamErrorMessage = (error: APICallError): string | undefined => {
   if (!error.responseBody) return undefined;
-
-  const messageFrom = (value: unknown): string | undefined => {
-    if (!value || typeof value !== "object") return undefined;
-    const body = value as { error?: { message?: unknown }; message?: unknown };
-    const message = body.error?.message ?? body.message;
-    return typeof message === "string" && message.length > 0 ? message : undefined;
-  };
 
   try {
     const body = JSON.parse(error.responseBody);
@@ -298,6 +300,40 @@ const getUpstreamErrorMessage = (error: APICallError): string | undefined => {
   }
 };
 
+const formatWaitTime = (waitSec: number): string =>
+  waitSec < 60
+    ? `${waitSec}s`
+    : waitSec < 3600
+      ? `${Math.ceil(waitSec / 60)}m`
+      : `${Math.ceil(waitSec / 3600)}h`;
+
+const getRateLimitMessage = (error: APICallError): string => {
+  const resetHeader = error.responseHeaders?.["x-ratelimit-reset"];
+  if (!resetHeader) return "Rate limit exceeded";
+
+  const waitSec = Math.ceil((parseInt(resetHeader) * 1000 - Date.now()) / 1000);
+  return waitSec > 0
+    ? `Rate limit exceeded. Retry in ${formatWaitTime(waitSec)}.`
+    : "Rate limit exceeded";
+};
+
+const throwApiCallError = (error: APICallError): never => {
+  if (error.statusCode === 429) {
+    throw new KnownError(getRateLimitMessage(error));
+  }
+
+  const upstreamMessage = getUpstreamErrorMessage(error);
+  if (upstreamMessage) {
+    throw new KnownError(
+      `Provider request failed${error.statusCode ? ` (${error.statusCode})` : ""}: ${upstreamMessage}`,
+    );
+  }
+
+  throw new KnownError(
+    "Provider failed to process your request. Try running the command again, or switch to a different model with `aicommits model`.",
+  );
+};
+
 function handleGenerateError(error: unknown, model: string, timeout: number): never {
   // RetryError wraps the last attempt's error once maxRetries are exhausted
   if (RetryError.isInstance(error)) error = error.lastError;
@@ -311,32 +347,7 @@ function handleGenerateError(error: unknown, model: string, timeout: number): ne
   }
 
   if (APICallError.isInstance(error)) {
-    if (error.statusCode === 429) {
-      const resetHeader = error.responseHeaders?.["x-ratelimit-reset"];
-      let rateLimitMessage = "Rate limit exceeded";
-      if (resetHeader) {
-        const waitSec = Math.ceil((parseInt(resetHeader) * 1000 - Date.now()) / 1000);
-        if (waitSec > 0) {
-          const timeStr =
-            waitSec < 60
-              ? `${waitSec}s`
-              : waitSec < 3600
-                ? `${Math.ceil(waitSec / 60)}m`
-                : `${Math.ceil(waitSec / 3600)}h`;
-          rateLimitMessage += `. Retry in ${timeStr}.`;
-        }
-      }
-      throw new KnownError(rateLimitMessage);
-    }
-    const upstreamMessage = getUpstreamErrorMessage(error);
-    if (upstreamMessage) {
-      throw new KnownError(
-        `Provider request failed${error.statusCode ? ` (${error.statusCode})` : ""}: ${upstreamMessage}`,
-      );
-    }
-    throw new KnownError(
-      "Provider failed to process your request. Try running the command again, or switch to a different model with `aicommits model`.",
-    );
+    throwApiCallError(error);
   }
 
   if (NoSuchModelError.isInstance(error)) {
@@ -346,7 +357,7 @@ function handleGenerateError(error: unknown, model: string, timeout: number): ne
   throw error;
 }
 
-export type GenerateMessagesParams = {
+type GenerateMessagesParams = {
   model: string;
   baseUrl: string;
   apiKey: string;

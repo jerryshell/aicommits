@@ -57,11 +57,7 @@ export default command(
         initialValue: initialBaseUrl,
         validate: (value) => {
           if (!value) return "Endpoint is required";
-          try {
-            new URL(value);
-          } catch {
-            return "Invalid URL format";
-          }
+          if (!URL.canParse(value)) return "Invalid URL format";
           return;
         },
       });

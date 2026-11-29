@@ -142,13 +142,13 @@ const handleSearch = async (
   models: string[],
   select: any,
   text: any,
-  isCancel: any,
+  isPromptCancel: any,
 ): Promise<string | null> => {
   const searchTerm = await text({
     message: "Enter search term for models:",
     placeholder: "e.g., gpt, llama",
   });
-  if (isCancel(searchTerm)) {
+  if (isPromptCancel(searchTerm)) {
     return null;
   }
 
@@ -169,7 +169,7 @@ const handleSearch = async (
     options: [...searchOptions, { label: "Custom model name...", value: "custom" }],
   });
 
-  if (isCancel(searchChoice)) return null;
+  if (isPromptCancel(searchChoice)) return null;
 
   return searchChoice as string;
 };
@@ -204,7 +204,7 @@ export const selectModel = async (
   let selectedModel: string | null = null;
 
   if (result.models.length > 0) {
-    const { select, text, isCancel } = await import("@clack/prompts");
+    const { select, text, isCancel: isPromptCancel } = await import("@clack/prompts");
 
     let modelOptions = prepareModelOptions(result.models, currentModel);
 
@@ -224,10 +224,10 @@ export const selectModel = async (
       initialValue: modelOptions.length > 0 ? modelOptions[0].value : undefined,
     });
 
-    if (isCancel(modelChoice)) return null;
+    if (isPromptCancel(modelChoice)) return null;
 
     if (modelChoice === "search") {
-      const searchChoice = await handleSearch(result.models, select, text, isCancel);
+      const searchChoice = await handleSearch(result.models, select, text, isPromptCancel);
       if (searchChoice === null) return null;
       modelChoice = searchChoice;
     }
@@ -240,7 +240,7 @@ export const selectModel = async (
     }
   } else {
     console.log("Could not fetch available models. Please specify a model name manually.");
-    const { text, isCancel } = await import("@clack/prompts");
+    const { text, isCancel: isPromptCancel } = await import("@clack/prompts");
     try {
       const model = await text({
         message: "Enter your model name:",
@@ -249,7 +249,7 @@ export const selectModel = async (
           return;
         },
       });
-      if (isCancel(model)) return null;
+      if (isPromptCancel(model)) return null;
       selectedModel = model as string;
     } catch {
       return null;

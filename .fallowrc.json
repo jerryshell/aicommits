@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  // Clipboard tools are provided by the OS and spawned at runtime.
+  "ignoreBinaries": ["clip", "pbcopy", "wl-copy", "xclip", "xsel"],
+  "rules": {
+    // bun build inlines runtime imports into dist/cli.mjs; devDependencies are correct.
+    "dev-dependencies-in-production": "off"
+  }
+}

@@ -35,11 +35,11 @@ export default command(
 
       if (mode === "get") {
         const config = await getConfig({}, {}, true);
-        const sensitiveKeys = ["OPENAI_API_KEY"];
+        const sensitiveKeys = new Set(["OPENAI_API_KEY"]);
         for (const key of keyValues) {
           if (hasOwn(config, key)) {
             const value = config[key as keyof typeof config];
-            const displayValue = sensitiveKeys.includes(key)
+            const displayValue = sensitiveKeys.has(key)
               ? `${String(value).substring(0, 4)}****`
               : String(value);
             console.log(`${key}=${displayValue}`);

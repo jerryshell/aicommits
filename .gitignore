@@ -23,5 +23,8 @@ dist
 # Eslint cache
 .eslintcache
 
+# Fallow analysis cache
+.fallow/
+
 # npm pack staging leftover
 /package/

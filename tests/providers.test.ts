@@ -23,13 +23,13 @@ type CapturedRequest = {
   body: Record<string, any>;
 };
 
-const mockFetch = (response: unknown): CapturedRequest[] => {
+const mockFetch = (response: unknown, status = 200, headers?: HeadersInit): CapturedRequest[] => {
   const requests: CapturedRequest[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
     requests.push({ url, headers: new Headers(init?.headers), body });
-    return Response.json(response);
+    return Response.json(response, { status, headers });
   }) as typeof fetch;
   return requests;
 };
@@ -146,6 +146,21 @@ describe("Command Code wire format", () => {
     await generate(COMMAND_CODE_URL, "deepseek/deepseek-v4-flash");
 
     expect(requests[0].headers.get("x-cmd-zdr")).toBe("1");
+  });
+
+  test("surfaces the upstream error message", async () => {
+    mockFetch(
+      {
+        error: {
+          message: "MODEL_NOT_IN_PLAN: Claude Sonnet 4.6 available in Pro and above plans",
+        },
+      },
+      403,
+    );
+
+    await expect(generate(COMMAND_CODE_URL, "claude-sonnet-4-6")).rejects.toThrow(
+      "Provider request failed (403): MODEL_NOT_IN_PLAN: Claude Sonnet 4.6 available in Pro and above plans",
+    );
   });
 });
 

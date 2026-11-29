@@ -25,9 +25,12 @@
   "scripts": {
     "build": "bun build src/cli.ts --outfile=dist/cli.mjs --format=esm --minify --target=node",
     "format": "oxfmt",
-    "lint": "oxlint",
-    "typecheck": "tsc",
-    "test": "bun run build && bun test tests/",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix",
+    "typecheck": "bun check",
+    "test": "bun run build && bun test tests/ --parallel",
+    "verify": "bun run format:check && bun run lint && bun run typecheck && bun run test",
     "prepare": "bun run build"
   },
   "devDependencies": {

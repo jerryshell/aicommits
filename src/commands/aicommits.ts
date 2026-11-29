@@ -12,6 +12,9 @@ import { isHeadless } from "../utils/headless.js";
 import { MAX_DIFF_LENGTH } from "../utils/constants.js";
 import { summarizeDiff } from "../utils/diff-summary.js";
 
+// Prefer a condensed skeleton for huge diffs: ~30x fewer tokens
+const prepareDiff = (diff: string) => (diff.length > MAX_DIFF_LENGTH ? summarizeDiff(diff) : diff);
+
 export default async (
   generate: number | undefined,
   excludeFiles: string[],
@@ -81,9 +84,6 @@ export default async (
     const { model, baseUrl, apiKey, timeout } = params;
     config.model = model;
 
-    // Prefer a condensed skeleton for huge diffs: ~30x fewer tokens
-    const prepareDiff = (diff: string) =>
-      diff.length > MAX_DIFF_LENGTH ? summarizeDiff(diff) : diff;
     const diffToUse = prepareDiff(staged.diff);
 
     const attemptGeneration = async (): Promise<string[]> => {

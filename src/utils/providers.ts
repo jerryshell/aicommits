@@ -1,9 +1,9 @@
 // Provider presets. Most endpoints are plain OpenAI-compatible and need no
 // special handling; presets only exist where the wire protocol differs.
 
-export type ProviderId = "commandcode" | "openai" | "custom";
+type ProviderId = "commandcode" | "openai" | "custom";
 
-export type ProviderPreset = {
+type ProviderPreset = {
   id: ProviderId;
   label: string;
   hint: string;
