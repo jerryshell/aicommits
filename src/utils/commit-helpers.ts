@@ -48,7 +48,7 @@ export const getCommitMessage = async (
     const edited = await text({
       message: "Edit commit message:",
       initialValue: message,
-      validate: (value) => (value.trim() ? undefined : "Commit message cannot be empty"),
+      validate: (value) => (value?.trim() ? undefined : "Commit message cannot be empty"),
     });
 
     return isCancel(edited) ? null : edited;

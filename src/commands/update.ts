@@ -125,7 +125,7 @@ export default command(
       const latestVersion = await getLatestVersion(distTag);
 
       if (!latestVersion) {
-        s.stop("Could not check for updates", 1);
+        s.error("Could not check for updates");
         throw new KnownError("Failed to fetch latest version from npm registry");
       }
 
@@ -145,7 +145,7 @@ export default command(
         updateS.stop(`${green("✔")} Successfully updated to v${latestVersion}`);
         outro(`${green("✔")} Update complete! Run 'aic --version' to verify.`);
       } catch (error: any) {
-        updateS.stop(`${red("✘")} Update failed`, 1);
+        updateS.error(`${red("✘")} Update failed`);
 
         if (error.stderr?.includes("permission") || error.message?.includes("permission")) {
           console.error(`${red("✘")} Permission denied. Try running with sudo:`);

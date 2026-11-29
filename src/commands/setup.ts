@@ -55,7 +55,7 @@ export default command(
             : "Enter your OpenAI-compatible API endpoint:",
         placeholder: initialBaseUrl || "https://api.example.com/v1",
         initialValue: initialBaseUrl,
-        validate: (value: string) => {
+        validate: (value) => {
           if (!value) return "Endpoint is required";
           try {
             new URL(value);
@@ -78,7 +78,7 @@ export default command(
           : preset.id === "commandcode"
             ? "Enter your Command Code API key (create one at https://commandcode.ai/studio):"
             : "Enter your API key:",
-        validate: (value: string) => {
+        validate: (value) => {
           if (!value && !config.OPENAI_API_KEY) {
             return "API key is required for this endpoint";
           }

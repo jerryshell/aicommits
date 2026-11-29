@@ -1,9 +1,15 @@
 import path from "path";
 import fs from "fs/promises";
-import { execa, execaNode, type Options } from "execa";
+import { execa, execaNode } from "execa";
 import { createFixture as createFixtureBase, type FileTree, type FsFixture } from "fs-fixture";
 
 const aicommitsPath = path.resolve("./dist/cli.mjs");
+
+type ExecaTestOptions = {
+  cwd?: string;
+  reject?: boolean;
+  env?: NodeJS.ProcessEnv;
+};
 
 const createAicommits = (fixture: FsFixture) => {
   const homeEnv = {
@@ -11,7 +17,7 @@ const createAicommits = (fixture: FsFixture) => {
     USERPROFILE: fixture.path, // Windows
   };
 
-  return (args?: string[], options?: Options) =>
+  return (args?: string[], options?: ExecaTestOptions) =>
     execaNode(aicommitsPath, args, {
       cwd: fixture.path,
       ...options,
@@ -27,7 +33,7 @@ const createAicommits = (fixture: FsFixture) => {
 };
 
 export const createGit = async (cwd: string) => {
-  const git = (command: string, args?: string[], options?: Options) =>
+  const git = (command: string, args?: string[], options?: ExecaTestOptions) =>
     execa("git", [command, ...(args || [])], {
       cwd,
       ...options,
