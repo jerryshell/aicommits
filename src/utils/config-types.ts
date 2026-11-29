@@ -1,5 +1,6 @@
 import { KnownError } from "./error.js";
 import { DEFAULT_MAX_OUTPUT_TOKENS } from "./constants.js";
+import { normalizeLocale } from "./locales.js";
 
 const commitTypes = [
   "plain",
@@ -41,13 +42,13 @@ const configParsers = {
     if (!locale) {
       return "en";
     }
-    parseAssert("locale", !!locale, "Cannot be empty");
+    const normalized = normalizeLocale(locale);
     parseAssert(
       "locale",
-      /^[a-z-]+$/i.test(locale),
-      "Must be a valid locale (letters and dashes/underscores).",
+      Boolean(normalized),
+      "Must be a valid locale such as en, zh-CN, or pt-BR.",
     );
-    return locale;
+    return normalized;
   },
   generate(count?: string) {
     if (!count) {

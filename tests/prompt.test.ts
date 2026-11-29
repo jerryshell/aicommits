@@ -1,18 +1,7 @@
 import { describe, test, expect } from "bun:test";
-import {
-  describeCommitLocale,
-  generatePrompt,
-  generateDescriptionPrompt,
-  languageRule,
-} from "../src/utils/prompt.js";
+import { generatePrompt, generateDescriptionPrompt, languageRule } from "../src/utils/prompt.js";
 
 describe("locale language rule", () => {
-  test("maps locale codes to language names", () => {
-    expect(describeCommitLocale("zh")).toBe("Chinese (locale code: zh)");
-    expect(describeCommitLocale("pt_BR")).toBe("Portuguese (locale code: pt_BR)");
-    expect(describeCommitLocale("xx")).toBe("locale code xx");
-  });
-
   test("languageRule is imperative and keeps conventional prefixes/gitmoji in ASCII", () => {
     const rule = languageRule("zh");
     expect(rule).toContain("Chinese (locale code: zh)");

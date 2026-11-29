@@ -156,4 +156,21 @@ describe("config", () => {
       expect(get.stdout).toBe(maxOutputTokens);
     });
   });
+
+  describe("locale", () => {
+    test("normalizes locale codes", async () => {
+      await aicommits(["config", "set", "locale=zh_CN.UTF-8"]);
+
+      const get = await aicommits(["config", "get", "locale"]);
+      expect(get.stdout).toBe("locale=zh-CN");
+    });
+
+    test("rejects invalid locale codes", async () => {
+      const { stderr } = await aicommits(["config", "set", "locale=!!!"], {
+        reject: false,
+      });
+
+      expect(stderr).toMatch("Must be a valid locale");
+    });
+  });
 });

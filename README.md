@@ -18,7 +18,7 @@ git add <files>
 aicommits
 ```
 
-`aic` is the short alias. `setup` lists the provider presets, fetches models when the endpoint supports it, and writes the endpoint, key when needed, and model to `~/.aicommits`. Ollama and LM Studio need no key.
+`aic` is the short alias. `setup` lists the provider presets, fetches models when the endpoint supports it, asks for the commit language, and writes the endpoint, key when needed, model, and locale to `~/.aicommits`. Ollama and LM Studio need no key.
 
 ## What this fork changes
 
@@ -28,6 +28,7 @@ aicommits
 | Large diffs  | Condensed into a per-file skeleton before the call.                                                                                                                                | Chunked diffs with agent inspection.                                    |
 | Providers    | URL-based presets: Command Code, OpenAI, Anthropic, Together AI, Groq, xAI, OpenRouter, Ollama, LM Studio, Custom.                                                                 | Provider config plus Claude Code, Codex, and OpenCode Go subscriptions. |
 | Command Code | Claude models use Anthropic Messages. Other models use chat completions with `json_schema`. Requests omit `reasoning_effort`, and `CMD_ZDR=1` adds the zero-data-retention header. | Not included.                                                           |
+| Setup        | Asks for the commit language. New installs preselect the system language.                                                                                                          | Language set through config.                                            |
 | Tooling      | Bun, oxlint, oxfmt, Fallow.                                                                                                                                                        | pnpm, pkgroll, manten, semantic-release.                                |
 
 This fork does not include upstream's subscription providers, automatic updater, or VS Code extension.
@@ -66,6 +67,8 @@ Unknown flags pass to `git commit`.
 `aicommits config` prints configured values. `aicommits config set key=value` writes them to `~/.aicommits`.
 
 Keys: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `type`, `locale`, `max-length`, `max-output-tokens`, `timeout`.
+
+`locale` accepts a language code such as `en`, `zh-CN`, or `pt-BR`.
 
 The base URL selects the provider preset. There is no separate provider key.
 

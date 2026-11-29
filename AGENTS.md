@@ -8,6 +8,7 @@
 - CLI commands and flags live in `src/cli.ts` and `src/commands/`.
 - Build, test, format, and lint commands live in `package.json`.
 - Shared numeric limits live in `src/utils/constants.ts`.
+- Locale codes, labels, normalization, and system language detection live in `src/utils/locales.ts`.
 - Do not copy volatile values into more than one place. When a value changes, update the owner and its tests. Update README only when user-facing behavior changes.
 - Delete stale text instead of adding a correction beside it.
 

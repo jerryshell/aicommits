@@ -9,6 +9,7 @@ import {
   providerPresets,
   resolveProvider,
 } from "../utils/providers.js";
+import { detectSystemLocale, localeOptions, normalizeLocale } from "../utils/locales.js";
 
 export default command(
   {
@@ -27,6 +28,7 @@ export default command(
       }
 
       const config = await getConfig();
+      const hadProviderConfig = Boolean(config.OPENAI_BASE_URL || config.OPENAI_API_KEY);
 
       // 1. Provider preset. Supplies defaults and model-list behavior;
       // generation still resolves the wire protocol from the base URL.
@@ -116,7 +118,45 @@ export default command(
         return;
       }
 
-      // 5. Commit message format
+      // 5. Commit message language
+      const configuredLocale = normalizeLocale(config.locale) || "en";
+      const currentLocale =
+        configuredLocale !== "en" || hadProviderConfig ? configuredLocale : detectSystemLocale();
+      const languageChoices = localeOptions();
+      if (!languageChoices.some((choice) => choice.value === currentLocale)) {
+        languageChoices.unshift({ value: currentLocale, label: currentLocale, hint: "current" });
+      }
+      languageChoices.push({ value: "other", label: "Other (enter a locale code)", hint: "" });
+
+      const localeChoice = await select({
+        message: "Choose commit message language:",
+        options: languageChoices,
+        initialValue: currentLocale,
+      });
+      if (isCancel(localeChoice)) {
+        outro("Setup cancelled");
+        return;
+      }
+
+      if (localeChoice === "other") {
+        const localeInput = await text({
+          message: "Enter a locale code:",
+          placeholder: "zh-CN, pt-BR, ja",
+          validate: (value) => {
+            if (!value) return "Locale code is required";
+            return normalizeLocale(value) ? undefined : "Invalid locale code";
+          },
+        });
+        if (isCancel(localeInput)) {
+          outro("Setup cancelled");
+          return;
+        }
+        config.locale = normalizeLocale(localeInput as string);
+      } else {
+        config.locale = localeChoice as string;
+      }
+
+      // 6. Commit message format
       const typeChoice = await select({
         message: "Choose commit message format:",
         options: [

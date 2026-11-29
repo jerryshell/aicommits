@@ -1,38 +1,10 @@
 import type { CommitType } from "./config-types.js";
-
-const localeNames: Record<string, string> = {
-  cs: "Czech",
-  de: "German",
-  en: "English",
-  es: "Spanish",
-  fr: "French",
-  it: "Italian",
-  ja: "Japanese",
-  ko: "Korean",
-  nl: "Dutch",
-  pl: "Polish",
-  pt: "Portuguese",
-  ru: "Russian",
-  sk: "Slovak",
-  sv: "Swedish",
-  tr: "Turkish",
-  uk: "Ukrainian",
-  zh: "Chinese",
-};
-
-export const describeCommitLocale = (locale: string): string => {
-  const normalized = locale.trim().toLowerCase().replace(/_/g, "-");
-  const language = normalized.split("-")[0] ?? normalized;
-  const name = localeNames[language];
-  return name ? `${name} (locale code: ${locale})` : `locale code ${locale}`;
-};
-
-const isEnglishLocale = (locale: string) => /^en([-_]|$)/i.test(locale.trim());
+import { describeLocale, isEnglishLocale } from "./locales.js";
 
 // Language rule is imperative + negative: it must override the tendency of
 // models to mirror the language of the code/comments in the diff.
 export const languageRule = (locale: string) => {
-  const label = describeCommitLocale(locale);
+  const label = describeLocale(locale);
   if (isEnglishLocale(locale)) {
     return "Message language: English. The commit message MUST be written entirely in English. Do not write the subject or body in any other language.";
   }
