@@ -75,10 +75,23 @@ The base URL selects the provider preset. There is no separate provider key.
 
 Command Code routes Claude models to Anthropic Messages. Other models use chat completions with `response_format: json_schema`. Requests omit `reasoning_effort`, and `CMD_ZDR=1` adds the zero-data-retention header.
 
+## Local install
+
+To run this repository as a global CLI:
+
+```bash
+git clone https://github.com/jerryshell/aicommits.git
+cd aicommits
+bun install
+bun run build
+bun link
+```
+
+`bun link` exposes `aicommits` and `aic` from the clone.
+
 ## Development
 
 ```bash
-bun install
 bun run verify
 ```
 
