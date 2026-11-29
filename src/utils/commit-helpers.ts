@@ -1,3 +1,4 @@
+import { styleText } from "node:util";
 import { KnownError } from "./error.js";
 import { isInteractive } from "./headless.js";
 
@@ -7,7 +8,6 @@ export const getCommitMessage = async (
   copyToClipboard: boolean,
 ): Promise<string | null> => {
   const { select, text, isCancel } = await import("@clack/prompts");
-  const { dim } = await import("kolorist");
 
   // Single message case
   if (messages.length === 1) {
@@ -69,7 +69,7 @@ export const getCommitMessage = async (
   }
 
   const selected = await select({
-    message: `${copyToClipboard ? "Select a message to copy" : "Select a commit message"}: ${dim("(Ctrl+c to exit)")}`,
+    message: `${copyToClipboard ? "Select a message to copy" : "Select a commit message"}: ${styleText("dim", "(Ctrl+c to exit)")}`,
     options: messages.map((value) => ({ label: value, value })),
   });
 

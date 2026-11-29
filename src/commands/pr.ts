@@ -1,6 +1,6 @@
+import { styleText } from "node:util";
 import { command } from "cleye";
 import { execa } from "execa";
-import { black, green, bgCyan } from "kolorist";
 import { intro, outro, spinner, isCancel } from "@clack/prompts";
 import { assertGitRepo } from "../utils/git.js";
 import { getConfig, getGenerateParams } from "../utils/config-runtime.js";
@@ -91,7 +91,7 @@ export default command(
         throw new KnownError("Interactive terminal required for PR creation.");
       }
 
-      intro(bgCyan(black(" aicommits pr ")));
+      intro(styleText(["bgCyan", "black"], " aicommits pr "));
 
       await assertGitRepo();
 
@@ -196,8 +196,10 @@ export default command(
 
       generating.stop(`Generated PR content for ${numFiles} files in ${duration}s`);
 
-      console.log(`${green("Title:")} ${title.replace(/\n/g, " ")}`);
-      console.log(`${green("Body:")} ${body.length > 100 ? body.substring(0, 100) + "..." : body}`);
+      console.log(`${styleText("green", "Title:")} ${title.replace(/\n/g, " ")}`);
+      console.log(
+        `${styleText("green", "Body:")} ${body.length > 100 ? body.substring(0, 100) + "..." : body}`,
+      );
 
       const { text } = await import("@clack/prompts");
       const proceed = await text({
@@ -246,10 +248,10 @@ export default command(
               : "xdg-open";
         await execa(openCmd, [prUrl]);
         creating.stop("PR creation page opened in browser");
-        outro(green("PR creation page opened! Please review and submit the PR."));
+        outro(styleText("green", "PR creation page opened! Please review and submit the PR."));
       } catch {
         creating.stop("Failed to open browser");
-        outro(`${green("PR URL:")} ${prUrl}`);
+        outro(`${styleText("green", "PR URL:")} ${prUrl}`);
         outro("Please open the URL above in your browser to create the PR.");
       }
     })().catch((error) => {

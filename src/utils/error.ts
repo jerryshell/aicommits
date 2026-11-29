@@ -1,4 +1,4 @@
-import { dim, red } from "kolorist";
+import { styleText } from "node:util";
 import pkg from "../../package.json";
 const { version } = pkg;
 
@@ -9,16 +9,16 @@ const indent = "    ";
 export const handleCliError = (error: unknown) => {
   if (error instanceof Error && !(error instanceof KnownError)) {
     if (error.stack) {
-      console.error(dim(error.stack.split("\n").slice(1).join("\n")));
+      console.error(styleText("dim", error.stack.split("\n").slice(1).join("\n")));
     }
-    console.error(`\n${indent}${dim(`aicommits v${version}`)}`);
+    console.error(`\n${indent}${styleText("dim", `aicommits v${version}`)}`);
     console.error(`\n${indent}Please open a Bug report with the information above:`);
     console.error(`${indent}https://github.com/jerryshell/aicommits/issues/new/choose`);
   }
 };
 
 export const handleCommandError = (error: unknown) => {
-  process.stderr.write(`${red("✖")} ${(error as Error).message}\n`);
+  process.stderr.write(`${styleText("red", "✖")} ${(error as Error).message}\n`);
   handleCliError(error);
   process.exit(1);
 };

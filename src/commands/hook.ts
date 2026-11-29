@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
+import { styleText } from "node:util";
 import { fileURLToPath, pathToFileURL } from "url";
-import { green, red } from "kolorist";
 import { command } from "cleye";
 import { assertGitRepo } from "../utils/git.js";
 import { fileExists } from "../utils/fs.js";
@@ -60,7 +60,7 @@ export default command(
           await fs.symlink(hookPath, absoltueSymlinkPath, "file");
           await fs.chmod(absoltueSymlinkPath, 0o755);
         }
-        console.log(`${green("✔")} Hook installed`);
+        console.log(`${styleText("green", "✔")} Hook installed`);
         return;
       }
 
@@ -85,13 +85,13 @@ export default command(
         }
 
         await fs.rm(absoltueSymlinkPath);
-        console.log(`${green("✔")} Hook uninstalled`);
+        console.log(`${styleText("green", "✔")} Hook uninstalled`);
         return;
       }
 
       throw new KnownError(`Invalid mode: ${mode}`);
     })().catch((error) => {
-      console.error(`${red("✖")} ${error.message}`);
+      console.error(`${styleText("red", "✖")} ${error.message}`);
       handleCliError(error);
       process.exit(1);
     });

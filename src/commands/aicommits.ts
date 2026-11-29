@@ -1,5 +1,5 @@
+import { styleText } from "node:util";
 import { execa } from "execa";
-import { black, dim, green, red, yellow, bgCyan } from "kolorist";
 import { copyToClipboard as copyMessage } from "../utils/clipboard.js";
 import { intro, outro, spinner } from "@clack/prompts";
 import { assertGitRepo, getStagedDiff, getDetectedMessage } from "../utils/git.js";
@@ -30,7 +30,7 @@ export default async (
     const headless = isHeadless();
 
     if (!headless) {
-      intro(bgCyan(black(" aicommits ")));
+      intro(styleText(["bgCyan", "black"], " aicommits "));
     }
 
     await assertGitRepo();
@@ -137,9 +137,9 @@ export default async (
     if (copyToClipboard) {
       const success = await copyMessage(message);
       if (success) {
-        outro(`${green("✔")} Message copied to clipboard`);
+        outro(`${styleText("green", "✔")} Message copied to clipboard`);
       } else {
-        outro(`${red("✘")} Could not copy message to clipboard`);
+        outro(`${styleText("red", "✘")} Could not copy message to clipboard`);
       }
       return;
     }
@@ -157,20 +157,26 @@ export default async (
         cleanup: true,
         timeout: 10000,
       });
-      outro(`${green("✔")} Successfully committed!`);
+      outro(`${styleText("green", "✔")} Successfully committed!`);
     } catch (error: any) {
       if (error.timedOut) {
         const success = await copyMessage(message);
         if (success) {
-          outro(`${yellow("⚠")} Commit timed out after 10 seconds. Message copied to clipboard.`);
+          outro(
+            `${styleText("yellow", "⚠")} Commit timed out after 10 seconds. Message copied to clipboard.`,
+          );
         } else {
-          outro(`${yellow("⚠")} Commit timed out after 10 seconds. Could not copy to clipboard.`);
+          outro(
+            `${styleText("yellow", "⚠")} Commit timed out after 10 seconds. Could not copy to clipboard.`,
+          );
         }
         return;
       }
       if (error.exitCode !== undefined) {
-        outro(`${red("✘")} Commit failed. This may be due to pre-commit hooks.`);
-        console.error(`  ${dim("Use")} --no-verify ${dim("to bypass pre-commit hooks")}`);
+        outro(`${styleText("red", "✘")} Commit failed. This may be due to pre-commit hooks.`);
+        console.error(
+          `  ${styleText("dim", "Use")} --no-verify ${styleText("dim", "to bypass pre-commit hooks")}`,
+        );
         process.exit(1);
       }
       throw error;

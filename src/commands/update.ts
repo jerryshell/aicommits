@@ -1,7 +1,6 @@
 import { command } from "cleye";
 import { execSync, exec } from "child_process";
-import { promisify } from "util";
-import { green, red, yellow, cyan } from "kolorist";
+import { promisify, styleText } from "util";
 import { outro, spinner } from "@clack/prompts";
 import pkg from "../../package.json";
 import { handleCommandError, KnownError } from "../utils/error.js";
@@ -113,10 +112,10 @@ export default command(
       const distTag = getDistTag(pkg.version);
       const pm = detectPackageManager(distTag);
 
-      console.log(`${cyan("ℹ")} Current version: ${pkg.version}`);
-      console.log(`${cyan("ℹ")} Package manager detected: ${pm.name}`);
+      console.log(`${styleText("cyan", "ℹ")} Current version: ${pkg.version}`);
+      console.log(`${styleText("cyan", "ℹ")} Package manager detected: ${pm.name}`);
       if (distTag !== "latest") {
-        console.log(`${cyan("ℹ")} Using '${distTag}' distribution tag`);
+        console.log(`${styleText("cyan", "ℹ")} Using '${distTag}' distribution tag`);
       }
 
       const s = spinner();
@@ -130,11 +129,11 @@ export default command(
       }
 
       if (latestVersion === pkg.version) {
-        s.stop(`${green("✔")} Already on the latest version (${pkg.version})`);
+        s.stop(`${styleText("green", "✔")} Already on the latest version (${pkg.version})`);
         return;
       }
 
-      s.stop(`${green("✔")} Update available: v${pkg.version} → v${latestVersion}`);
+      s.stop(`${styleText("green", "✔")} Update available: v${pkg.version} → v${latestVersion}`);
 
       const updateS = spinner();
       updateS.start(`Updating via ${pm.name}...`);
@@ -142,20 +141,20 @@ export default command(
       try {
         await execAsync(pm.updateCommand, { timeout: 120000 });
 
-        updateS.stop(`${green("✔")} Successfully updated to v${latestVersion}`);
-        outro(`${green("✔")} Update complete! Run 'aic --version' to verify.`);
+        updateS.stop(`${styleText("green", "✔")} Successfully updated to v${latestVersion}`);
+        outro(`${styleText("green", "✔")} Update complete! Run 'aic --version' to verify.`);
       } catch (error: any) {
-        updateS.error(`${red("✘")} Update failed`);
+        updateS.error(`${styleText("red", "✘")} Update failed`);
 
         if (error.stderr?.includes("permission") || error.message?.includes("permission")) {
-          console.error(`${red("✘")} Permission denied. Try running with sudo:`);
+          console.error(`${styleText("red", "✘")} Permission denied. Try running with sudo:`);
           console.error(`   sudo ${pm.updateCommand}`);
         } else if (error.stderr?.includes("EACCES")) {
-          console.error(`${red("✘")} Permission denied. Try running with sudo:`);
+          console.error(`${styleText("red", "✘")} Permission denied. Try running with sudo:`);
           console.error(`   sudo ${pm.updateCommand}`);
         } else {
-          console.error(`${red("✘")} Error: ${error.message || "Unknown error"}`);
-          console.error(`\n${yellow("You can manually update with:")}`);
+          console.error(`${styleText("red", "✘")} Error: ${error.message || "Unknown error"}`);
+          console.error(`\n${styleText("yellow", "You can manually update with:")}`);
           console.error(`   ${pm.updateCommand}`);
         }
 

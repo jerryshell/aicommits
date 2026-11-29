@@ -1,6 +1,6 @@
 import fs from "fs/promises";
+import { styleText } from "node:util";
 import { intro, outro, spinner } from "@clack/prompts";
-import { black, green, bgCyan } from "kolorist";
 import { getStagedDiff } from "./utils/git.js";
 import { getConfig, getGenerateParams } from "./utils/config-runtime.js";
 import { generateMessages } from "./utils/openai.js";
@@ -32,7 +32,7 @@ export default () =>
 
     const headless = isHeadless();
     if (!headless) {
-      intro(bgCyan(black(" aicommits ")));
+      intro(styleText(["bgCyan", "black"], " aicommits "));
     }
 
     const config = await getConfig({});
@@ -94,6 +94,6 @@ export default () =>
     await fs.writeFile(messageFilePath, newContent);
 
     if (!headless) {
-      outro(`${green("✔")} Saved commit message!`);
+      outro(`${styleText("green", "✔")} Saved commit message!`);
     }
   })().catch(handleCommandError);

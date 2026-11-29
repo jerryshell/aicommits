@@ -1,8 +1,7 @@
-import { generateText, Output, RetryError } from "ai";
+import { APICallError, generateText, NoSuchModelError, Output, RetryError } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { APICallError, NoSuchModelError } from "@ai-sdk/provider";
 import { z } from "zod";
 import { KnownError } from "./error.js";
 import type { CommitType, ValidConfig } from "./config-types.js";
