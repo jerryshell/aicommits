@@ -6,6 +6,7 @@ import { assertGitRepo } from "../utils/git.js";
 import { getConfig, getGenerateParams } from "../utils/config-runtime.js";
 import { generateText } from "ai";
 import { makeProvider } from "../utils/openai.js";
+import { getReasoningSettings } from "../utils/providers.js";
 import { KnownError, handleCommandError } from "../utils/error.js";
 import { isInteractive } from "../utils/headless.js";
 import { MAX_DIFF_LENGTH, DIFF_TRUNCATED_SUFFIX } from "../utils/constants.js";
@@ -159,6 +160,7 @@ export default command(
         );
       }
       const aiProvider = makeProvider(baseUrl, params.apiKey);
+      const reasoningSettings = getReasoningSettings(baseUrl);
 
       const generating = spinner();
       generating.start(`Generating PR title and description (${numFiles} files changed)`);
@@ -172,7 +174,7 @@ export default command(
           "Generate a concise PR title based on the following git diff. The title should be under 72 characters.",
         prompt: diff,
         maxRetries: 2,
-        reasoning: "none",
+        ...reasoningSettings,
       });
 
       const title = titleResult.text;
@@ -184,7 +186,7 @@ export default command(
           "Generate a concise PR description based on the following git diff. Format using Markdown with headings like ### Summary, ### Changes, ### Review Notes. Provide a high-level summary of the changes, what was implemented or fixed, and any specific details reviewers should consider. Avoid listing individual files.",
         prompt: diff,
         maxRetries: 2,
-        reasoning: "none",
+        ...reasoningSettings,
       });
 
       const body = bodyResult.text;

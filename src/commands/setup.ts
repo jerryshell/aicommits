@@ -3,6 +3,7 @@ import { select, text, outro, isCancel, password } from "@clack/prompts";
 import { getConfig, setConfigs } from "../utils/config-runtime.js";
 import { KnownError, handleCommandError } from "../utils/error.js";
 import { isInteractive } from "../utils/headless.js";
+import { getProviderPreset, providerPresets, resolveProvider } from "../utils/providers.js";
 
 export default command(
   {
@@ -22,11 +23,38 @@ export default command(
 
       const config = await getConfig();
 
-      // 1. API endpoint (any OpenAI-compatible base URL)
+      // 1. Provider preset. Only affects the prefilled URL and model-list hint;
+      // generation resolves the wire protocol from the URL itself.
+      const currentPreset = resolveProvider(config.OPENAI_BASE_URL || "https://api.openai.com/v1");
+      const providerChoice = await select({
+        message: "Choose your AI provider:",
+        options: providerPresets().map((preset) => ({
+          value: preset.id,
+          label: preset.label,
+          hint: preset.hint,
+        })),
+        initialValue: currentPreset.id,
+      });
+      if (isCancel(providerChoice)) {
+        outro("Setup cancelled");
+        return;
+      }
+      const preset = getProviderPreset(providerChoice as string) ?? currentPreset;
+
+      // 2. API endpoint (any OpenAI-compatible base URL)
+      const customCurrentUrl =
+        currentPreset.id === "custom" && config.OPENAI_BASE_URL
+          ? config.OPENAI_BASE_URL
+          : undefined;
+      const initialBaseUrl = preset.id === "custom" ? customCurrentUrl || "" : preset.baseUrl;
+
       const baseUrlInput = await text({
-        message: "Enter your OpenAI-compatible API endpoint:",
-        placeholder: "https://api.openai.com/v1",
-        initialValue: config.OPENAI_BASE_URL || "https://api.openai.com/v1",
+        message:
+          preset.id === "commandcode"
+            ? "Enter your Command Code API endpoint:"
+            : "Enter your OpenAI-compatible API endpoint:",
+        placeholder: initialBaseUrl || "https://api.example.com/v1",
+        initialValue: initialBaseUrl,
         validate: (value: string) => {
           if (!value) return "Endpoint is required";
           try {
@@ -43,11 +71,13 @@ export default command(
       }
       const baseUrl = baseUrlInput as string;
 
-      // 2. API key (optional for local endpoints, kept if left empty)
+      // 3. API key (optional for local endpoints, kept if left empty)
       const apiKeyInput = await password({
         message: config.OPENAI_API_KEY
           ? `Enter your API key (leave empty to keep current: ${config.OPENAI_API_KEY.substring(0, 4)}****):`
-          : "Enter your API key:",
+          : preset.id === "commandcode"
+            ? "Enter your Command Code API key (create one at https://commandcode.ai/studio):"
+            : "Enter your API key:",
         validate: (value: string) => {
           if (!value && !config.OPENAI_API_KEY) {
             return "API key is required for this endpoint";
@@ -65,7 +95,7 @@ export default command(
         config.OPENAI_API_KEY = apiKeyInput as string;
       }
 
-      // 3. Select model interactively
+      // 4. Select model interactively
       const { selectModel } = await import("../models.js");
       const selectedModel = await selectModel(
         baseUrl,
@@ -81,7 +111,7 @@ export default command(
         return;
       }
 
-      // 4. Commit message format
+      // 5. Commit message format
       const typeChoice = await select({
         message: "Choose commit message format:",
         options: [

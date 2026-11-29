@@ -1,5 +1,6 @@
 import { generateText, Output, RetryError } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { APICallError, NoSuchModelError } from "@ai-sdk/provider";
 import { z } from "zod";
@@ -7,32 +8,54 @@ import { KnownError } from "./error.js";
 import type { CommitType, ValidConfig } from "./config-types.js";
 import { generatePrompt, generateDescriptionPrompt, languageRule } from "./prompt.js";
 import { isHeadless } from "./headless.js";
+import {
+  getProviderHeaders,
+  getReasoningSettings,
+  resolveProvider,
+  usesAnthropicEndpoint,
+} from "./providers.js";
 
 const shouldLogDebug = () =>
   Boolean(process.env.DEBUG || process.env.AICOMMITS_DEBUG) && !isHeadless();
 
 const titleSchema = z.object({ title: z.string().min(1) });
 
-// The SDK's `reasoning: "none"` is only honored by the OpenAI provider.
-// OpenAI-compatible endpoints ignore it, so reasoning models burn their whole
-// token budget on reasoning_content and return an empty message (which fails
-// schema parsing). Send the explicit provider option instead; the OpenAI
-// provider ignores the openaiCompatible key.
-const noReasoningProviderOptions = { openaiCompatible: { reasoningEffort: "none" } };
-
 const descriptionSchema = z.object({ description: z.string() });
 
 const deduplicateMessages = (array: string[]) => Array.from(new Set(array));
 
-const makeProvider = (baseUrl: string, apiKey: string, headers?: Record<string, string>) =>
-  baseUrl === "https://api.openai.com/v1"
+const makeProvider = (baseUrl: string, apiKey: string, headers?: Record<string, string>) => {
+  const preset = resolveProvider(baseUrl);
+  const requestHeaders = getProviderHeaders(baseUrl, headers);
+
+  // Command Code serves Claude through the Anthropic Messages API only, so a
+  // single provider instance has to dispatch per model.
+  if (preset.anthropicBaseUrl) {
+    const openaiProvider = createOpenAICompatible({
+      name: preset.id,
+      apiKey,
+      baseURL: baseUrl,
+      headers: requestHeaders,
+      supportsStructuredOutputs: preset.supportsStructuredOutputs,
+    });
+    const anthropicProvider = createAnthropic({
+      apiKey,
+      baseURL: preset.anthropicBaseUrl,
+      headers: requestHeaders,
+    });
+    return (model: string) =>
+      usesAnthropicEndpoint(baseUrl, model) ? anthropicProvider(model) : openaiProvider(model);
+  }
+
+  return baseUrl === "https://api.openai.com/v1"
     ? createOpenAI({ apiKey })
     : createOpenAICompatible({
         name: "custom",
         apiKey,
         baseURL: baseUrl,
-        headers,
+        headers: requestHeaders,
       });
+};
 
 export { makeProvider };
 
@@ -49,6 +72,7 @@ const shortenCommitMessage = async (
   maxLength: number,
   timeout: number,
   locale: string,
+  baseUrl: string,
 ) => {
   const { controller, timeoutId } = createAbortController(timeout);
   try {
@@ -60,8 +84,7 @@ const shortenCommitMessage = async (
       prompt: message,
       temperature: 0.2,
       maxRetries: 2,
-      reasoning: "none",
-      providerOptions: noReasoningProviderOptions,
+      ...getReasoningSettings(baseUrl),
       abortSignal: controller.signal,
     });
     return output.title;
@@ -114,8 +137,7 @@ export const generateCommitMessage = async ({
         prompt: `${languageRule(locale)}\n\n${diff}`,
         temperature: 0.4,
         maxRetries: 2,
-        reasoning: "none",
-        providerOptions: noReasoningProviderOptions,
+        ...getReasoningSettings(baseUrl),
         abortSignal: controller.signal,
       }),
     );
@@ -136,7 +158,15 @@ export const generateCommitMessage = async ({
           if (msg.length <= maxLength) return msg;
           needsShortening = true;
           try {
-            return await shortenCommitMessage(provider, model, msg, maxLength, timeout, locale);
+            return await shortenCommitMessage(
+              provider,
+              model,
+              msg,
+              maxLength,
+              timeout,
+              locale,
+              baseUrl,
+            );
           } catch {
             return msg;
           }
@@ -226,8 +256,7 @@ export const generateCommitDescription = async ({
         languageRule(locale) + "\n\nCommit message title:\n" + title + "\n\nCode diff:\n" + diff,
       temperature: 0.4,
       maxRetries: 2,
-      reasoning: "none",
-      providerOptions: noReasoningProviderOptions,
+      ...getReasoningSettings(baseUrl),
       abortSignal: controller.signal,
     });
     clearTimeout(timeoutId);
@@ -240,6 +269,32 @@ export const generateCommitDescription = async ({
   } catch (error) {
     clearTimeout(timeoutId);
     handleGenerateError(error, model, timeout);
+  }
+};
+
+const getUpstreamErrorMessage = (error: APICallError): string | undefined => {
+  if (!error.responseBody) return undefined;
+
+  const messageFrom = (value: unknown): string | undefined => {
+    if (!value || typeof value !== "object") return undefined;
+    const body = value as { error?: { message?: unknown }; message?: unknown };
+    const message = body.error?.message ?? body.message;
+    return typeof message === "string" && message.length > 0 ? message : undefined;
+  };
+
+  try {
+    const body = JSON.parse(error.responseBody);
+    const message = messageFrom(body);
+    if (!message) return undefined;
+
+    // Some gateways embed the upstream JSON response as a string.
+    try {
+      return messageFrom(JSON.parse(message)) ?? message;
+    } catch {
+      return message;
+    }
+  } catch {
+    return undefined;
   }
 };
 
@@ -272,6 +327,12 @@ function handleGenerateError(error: unknown, model: string, timeout: number): ne
         }
       }
       throw new KnownError(rateLimitMessage);
+    }
+    const upstreamMessage = getUpstreamErrorMessage(error);
+    if (upstreamMessage) {
+      throw new KnownError(
+        `Provider request failed${error.statusCode ? ` (${error.statusCode})` : ""}: ${upstreamMessage}`,
+      );
     }
     throw new KnownError(
       "Provider failed to process your request. Try running the command again, or switch to a different model with `aicommits model`.",

@@ -60,4 +60,24 @@ bun link
 
 ## Providers
 
-Any OpenAI-compatible endpoint works: OpenAI, Groq, xAI, Together, Ollama, LM Studio, vLLM, or a custom server. `aicommits setup` asks for the base URL and API key; no per-provider presets or hardcoded defaults. Local endpoints (e.g. Ollama) can use an empty API key.
+Any OpenAI-compatible endpoint works: OpenAI, Groq, xAI, Together, Ollama, LM Studio, vLLM, or a custom server. `aicommits setup` offers presets for OpenAI and Command Code, then asks for the base URL and API key; pick **Custom** to use any other endpoint. Local endpoints (e.g. Ollama) can use an empty API key.
+
+### Command Code
+
+[Command Code](https://commandcode.ai) exposes OpenAI Chat Completions and Anthropic Messages behind one key. During setup, choose **Command Code** and paste an API key from [Studio](https://commandcode.ai/studio/):
+
+```bash
+aicommits setup
+# Provider: Command Code
+# Endpoint: https://api.commandcode.ai/provider/v1
+# API key:  <your key>
+```
+
+The adapter handles Command Code's wire-protocol differences automatically:
+
+- Claude models (`claude-*`) go to `/provider/v1/messages`; every other model uses `/provider/v1/chat/completions`.
+- Structured output uses `response_format: json_schema`, because Command Code rejects `{"type":"json_object"}` upstream.
+- `reasoning_effort` is omitted: Command Code rejects `"none"` and rejects any value on models that cannot disable thinking.
+- `CMD_ZDR=1` sends `x-cmd-zdr: 1` to enforce zero data retention.
+
+Other base URLs keep the generic OpenAI-compatible behavior.
