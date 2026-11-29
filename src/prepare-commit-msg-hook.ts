@@ -24,7 +24,7 @@ export default () =>
       return;
     }
 
-    // All staged files can be ignored by our filter
+    // The diff is empty when every staged file is excluded.
     const staged = await getStagedDiff();
     if (!staged) {
       return;
@@ -63,9 +63,9 @@ export default () =>
 
     /**
      * When `--no-edit` is passed in, the base commit message is empty,
-     * and even when you use pass in comments via #, they are ignored.
+     * and comments passed with # are ignored.
      *
-     * Note: `--no-edit` cannot be detected in argvs so this is the only way to check
+     * `--no-edit` is not visible in argv, so the base message content is the only signal.
      */
     const baseMessage = await fs.readFile(messageFilePath, "utf8");
     const supportsComments = baseMessage !== "";

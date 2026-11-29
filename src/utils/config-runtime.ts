@@ -11,7 +11,7 @@ import {
   type ConfigKeys,
   type RawConfig,
 } from "./config-types.js";
-import { getProviderTimeout, resolveProvider } from "./providers.js";
+import { DEFAULT_OPENAI_BASE_URL, getProviderTimeout, resolveProvider } from "./providers.js";
 
 const getConfigPath = () => path.join(os.homedir(), ".aicommits");
 
@@ -55,7 +55,7 @@ export const getConfig = async (
 
   // If only an API key is provided without a base URL, default to OpenAI
   if (!parsedConfig.OPENAI_BASE_URL && parsedConfig.OPENAI_API_KEY) {
-    parsedConfig.OPENAI_BASE_URL = "https://api.openai.com/v1";
+    parsedConfig.OPENAI_BASE_URL = DEFAULT_OPENAI_BASE_URL;
   }
 
   return { ...parsedConfig, model: parsedConfig.OPENAI_MODEL } as ValidConfig;
@@ -87,7 +87,7 @@ export const getGenerateParams = (config: ValidConfig) => {
     return null;
   }
 
-  const baseUrl = config.OPENAI_BASE_URL || "https://api.openai.com/v1";
+  const baseUrl = config.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL;
   const preset = resolveProvider(baseUrl);
 
   return {

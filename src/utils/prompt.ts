@@ -191,7 +191,7 @@ export const generateDescriptionPrompt = (
 ) =>
   [
     "You are generating the short body (description) of a git commit message. You are given the commit title and the code diff.",
-    "Output must be brief: use 3–6 bullet points (one short line each), or 2–4 short sentences. No long paragraphs. Focus on what changed and why, in present tense.",
+    "Output must be brief: use 3 to 6 bullet points, one short line each, or 2 to 4 short sentences. No long paragraphs. Focus on what changed and why, in present tense.",
     `Git convention: each line at most ${maxLength} characters. When a bullet line wraps, indent the continuation with 2 spaces so it aligns under the bullet text.`,
     'Do not repeat the title. No meta-commentary (e.g. "This commit..."). Respond with JSON: {"description": "commit body here"}.',
     languageRule(locale),

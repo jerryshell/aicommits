@@ -13,7 +13,7 @@ import { isHeadless } from "../utils/headless.js";
 import { MAX_DIFF_LENGTH } from "../utils/constants.js";
 import { summarizeDiff } from "../utils/diff-summary.js";
 
-// Prefer a condensed skeleton for huge diffs: ~30x fewer tokens
+// Condense huge diffs to a per-file skeleton before the model call.
 const prepareDiff = (diff: string) => (diff.length > MAX_DIFF_LENGTH ? summarizeDiff(diff) : diff);
 
 export default async (

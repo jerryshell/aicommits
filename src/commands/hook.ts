@@ -41,7 +41,6 @@ export default command(
       if (mode === "install") {
         if (hookExists) {
           // If the symlink is broken, it will throw an error
-          // eslint-disable-next-line @typescript-eslint/no-empty-function
           const realpath = await fs.realpath(absoltueSymlinkPath).catch(() => {});
           if (realpath === hookPath) {
             console.warn("The hook is already installed");

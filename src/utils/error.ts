@@ -60,31 +60,6 @@ export const isModelUnavailableError = (error: unknown): boolean => {
   );
 };
 
-export const isToolUnsupportedError = (error: unknown): boolean => {
-  const message = collectErrorText(error);
-  const namesToolParameter =
-    message.includes("'tools'") ||
-    message.includes('"tools"') ||
-    message.includes("tool_choice") ||
-    message.includes("tool choice");
-  const rejectsToolCalling =
-    message.includes("does not support tools") ||
-    message.includes("doesn't support tools") ||
-    message.includes("tools are not supported") ||
-    message.includes("tool calling is not supported") ||
-    message.includes("does not support tool calling") ||
-    message.includes("function calling is not supported") ||
-    message.includes("does not support function calling");
-  const rejectsToolParameter =
-    namesToolParameter &&
-    (message.includes("unsupported parameter") ||
-      message.includes("invalid parameter") ||
-      message.includes("unknown parameter") ||
-      message.includes("not supported"));
-
-  return rejectsToolCalling || rejectsToolParameter;
-};
-
 export const isInvalidJsonResponseError = (error: unknown): boolean => {
   const message = collectErrorText(error);
   return (

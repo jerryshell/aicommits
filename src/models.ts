@@ -48,7 +48,7 @@ const readCache = async (
     const data = await fs.readFile(cachePath, "utf8");
     const entry = JSON.parse(data);
     if (!Array.isArray(entry?.data?.models)) return null;
-    // Invalidate pre-refactor caches that stored raw model objects
+    // Only accept the current cache shape, which stores model IDs as strings.
     if (entry.data.models.some((m: unknown) => typeof m !== "string")) return null;
     return entry;
   } catch {
@@ -67,7 +67,7 @@ const writeCache = async (key: string, data: FetchModelsResult): Promise<void> =
   }
 };
 
-// Generic OpenAI-compatible filter: keep chat/language models only
+// Fallback filter for presets without a modelsFilter.
 const isChatModel = (model: ModelEntry) =>
   !model.type || model.type === "chat" || model.type === "language";
 

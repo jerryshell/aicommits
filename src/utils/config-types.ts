@@ -1,4 +1,5 @@
 import { KnownError } from "./error.js";
+import { DEFAULT_MAX_OUTPUT_TOKENS } from "./constants.js";
 
 const commitTypes = [
   "plain",
@@ -94,7 +95,7 @@ const configParsers = {
   },
   "max-output-tokens"(maxOutputTokens?: string) {
     if (!maxOutputTokens) {
-      return 2048;
+      return DEFAULT_MAX_OUTPUT_TOKENS;
     }
     parseAssert("max-output-tokens", /^\d+$/.test(maxOutputTokens), "Must be an integer");
     const parsed = Number(maxOutputTokens);

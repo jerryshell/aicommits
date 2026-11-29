@@ -4,10 +4,12 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { z } from "zod";
 import { isInvalidJsonResponseError, isModelUnavailableError, toKnownError } from "./error.js";
+import { DEFAULT_MAX_OUTPUT_TOKENS } from "./constants.js";
 import type { CommitType, ValidConfig } from "./config-types.js";
 import { generatePrompt, generateDescriptionPrompt, languageRule } from "./prompt.js";
 import { isHeadless } from "./headless.js";
 import {
+  DEFAULT_OPENAI_BASE_URL,
   getFallbackModel,
   getProviderHeaders,
   getReasoningSettings,
@@ -47,7 +49,7 @@ const makeProvider = (baseUrl: string, apiKey: string, headers?: Record<string, 
       usesAnthropicEndpoint(baseUrl, model) ? anthropicProvider(model) : openaiProvider(model);
   }
 
-  return baseUrl === "https://api.openai.com/v1"
+  return baseUrl === DEFAULT_OPENAI_BASE_URL
     ? createOpenAI({ apiKey })
     : createOpenAICompatible({
         name: "custom",
@@ -120,7 +122,7 @@ export const generateCommitMessage = async ({
   maxLength,
   type,
   timeout,
-  maxOutputTokens = 2048,
+  maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
   customPrompt,
   headers,
 }: GenerateCommitMessageOptions) => {
@@ -245,7 +247,7 @@ export const generateCommitDescription = async ({
   diff,
   timeout,
   maxLength,
-  maxOutputTokens = 2048,
+  maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
   customPrompt,
   headers,
 }: GenerateCommitDescriptionOptions) => {
@@ -379,8 +381,7 @@ type GenerateMessagesParams = {
   headers?: Record<string, string>;
 };
 
-// Shared by the main command and the prepare-commit-msg hook: generate one or
-// more commit messages (title, or title+description for body types).
+// Generate one or more messages. Body formats make one title call and one body call.
 const generateMessagesOnce = async (
   config: ValidConfig,
   { model, baseUrl, apiKey, diff, timeout, customPrompt, headers }: GenerateMessagesParams,
@@ -436,9 +437,8 @@ const generateMessagesOnce = async (
 const isFallbackEligible = (error: unknown) =>
   isModelUnavailableError(error) || isInvalidJsonResponseError(error);
 
-// Shared by the main command and the prepare-commit-msg hook. If the selected
-// model is unavailable (or returns unusable JSON), retry once with the
-// provider's fallback model.
+// Shared by the main command and the Git hook. When the model is unavailable or
+// returns unusable JSON, retry once with the provider fallback model.
 export const generateMessages = async (
   config: ValidConfig,
   params: GenerateMessagesParams,

@@ -28,7 +28,6 @@ export default command(
         return;
       }
 
-      // Select model using default base URL
       const selectedModel = await selectModel(params.baseUrl, params.apiKey, config.OPENAI_MODEL);
 
       if (selectedModel) {

@@ -17,7 +17,7 @@ export default command(
     (async () => {
       const [mode, ...keyValues] = argv._;
 
-      // If no mode provided, show all current config (excluding defaults)
+      // Show the configured values and omit unset keys.
       if (!mode) {
         const config = await getConfig({}, {}, true);
 

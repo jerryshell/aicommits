@@ -3,7 +3,12 @@ import { select, text, outro, isCancel, password } from "@clack/prompts";
 import { getConfig, setConfigs } from "../utils/config-runtime.js";
 import { KnownError, handleCommandError } from "../utils/error.js";
 import { isInteractive } from "../utils/headless.js";
-import { getProviderPreset, providerPresets, resolveProvider } from "../utils/providers.js";
+import {
+  DEFAULT_OPENAI_BASE_URL,
+  getProviderPreset,
+  providerPresets,
+  resolveProvider,
+} from "../utils/providers.js";
 
 export default command(
   {
@@ -23,9 +28,9 @@ export default command(
 
       const config = await getConfig();
 
-      // 1. Provider preset. Only affects the prefilled URL and model-list hint;
-      // generation resolves the wire protocol from the URL itself.
-      const currentPreset = resolveProvider(config.OPENAI_BASE_URL || "https://api.openai.com/v1");
+      // 1. Provider preset. Supplies defaults and model-list behavior;
+      // generation still resolves the wire protocol from the base URL.
+      const currentPreset = resolveProvider(config.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL);
       const providerChoice = await select({
         message: "Choose your AI provider:",
         options: providerPresets().map((preset) => ({
@@ -41,7 +46,7 @@ export default command(
       }
       const preset = getProviderPreset(providerChoice as string) ?? currentPreset;
 
-      // 2. API endpoint (any OpenAI-compatible base URL)
+      // 2. API endpoint. The base URL selects the provider preset.
       const customCurrentUrl =
         currentPreset.id === "custom" && config.OPENAI_BASE_URL
           ? config.OPENAI_BASE_URL

@@ -1,15 +1,8 @@
 # @jerryshell/aicommits
 
-AI-powered git commit message generator. Fork of [nutlope/aicommits](https://github.com/nutlope/aicommits).
+AI-powered git commit messages. Fork of [nutlope/aicommits](https://github.com/nutlope/aicommits).
 
-## Features and changes
-
-- **Structured output**: Uses Zod schemas + `Output.object()` to enforce JSON responses, eliminating parsing fragility from free-text LLM output.
-- **Bounded output**: `max-output-tokens` (default 2048) leaves room for reasoning models to finish instead of relying on provider defaults; override it with `aicommits config set max-output-tokens=4096`.
-- **Reasoning disabled where supported**: Providers that accept it receive `reasoning_effort: "none"`, skipping thinking tokens; Command Code omits the field because its models reject unsupported values.
-- **Large-diff summarization**: Diffs over 30 KB are condensed locally into a per-file skeleton (stat + key declarations) instead of sending truncated raw diff text, cutting tokens ~10× on big commits. Small diffs are sent verbatim.
-- **Interactive editing**: After generation, use the arrow keys to choose `Yes`, `Edit`, or `No`; `Edit` lets you revise the message before committing.
-- **Bun for dev, Node for prod**: Dev tooling uses Bun (faster builds, oxfmt, oxlint). Production binary targets Node.
+Requires Node.js 22 or later.
 
 ## Install
 
@@ -20,69 +13,77 @@ npm add -g @jerryshell/aicommits
 ## Quick start
 
 ```bash
-aicommits setup   # configure your API endpoint and key, pick a model
-aicommits         # generate a commit message from staged changes
-# tip: `aic` works too (same thing, shorter)
+aicommits setup
+git add <files>
+aicommits
 ```
+
+`aic` is the short alias. `setup` lists the provider presets, fetches models when the endpoint supports it, and writes the endpoint, key when needed, and model to `~/.aicommits`. Ollama and LM Studio need no key.
+
+## What this fork changes
+
+| Area         | This fork                                                                                                                                                                          | Upstream v5                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Generation   | Structured-output calls with Zod validation.                                                                                                                                       | Agent loop with file inspection and tool calls.                         |
+| Large diffs  | Condensed into a per-file skeleton before the call.                                                                                                                                | Chunked diffs with agent inspection.                                    |
+| Providers    | URL-based presets: Command Code, OpenAI, Anthropic, Together AI, Groq, xAI, OpenRouter, Ollama, LM Studio, Custom.                                                                 | Provider config plus Claude Code, Codex, and OpenCode Go subscriptions. |
+| Command Code | Claude models use Anthropic Messages. Other models use chat completions with `json_schema`. Requests omit `reasoning_effort`, and `CMD_ZDR=1` adds the zero-data-retention header. | Not included.                                                           |
+| Tooling      | Bun, oxlint, oxfmt, Fallow.                                                                                                                                                        | pnpm, pkgroll, manten, semantic-release.                                |
+
+This fork does not include upstream's subscription providers, automatic updater, or VS Code extension.
+
+## Commands
+
+| Command            | Purpose                                               |
+| ------------------ | ----------------------------------------------------- |
+| `aicommits`        | Generate a message from staged changes.               |
+| `aicommits setup`  | Choose a provider, endpoint, key, model, and format.  |
+| `aicommits model`  | Change the model.                                     |
+| `aicommits pr`     | Generate a pull request title and body from the diff. |
+| `aicommits config` | Read or write config values.                          |
+| `aicommits hook`   | Install or remove the Git hook.                       |
+| `aicommits update` | Update the global install.                            |
+
+## Flags
+
+| Flag                    | Purpose                                                                     |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `-g, --generate <n>`    | Number of messages to generate.                                             |
+| `-t, --type <format>`   | `plain`, `conventional`, `conventional+body`, `gitmoji`, or `subject+body`. |
+| `--description`         | Add a body to plain or conventional messages.                               |
+| `-a, --all`             | Stage tracked changes.                                                      |
+| `-y, --yes`             | Skip confirmation.                                                          |
+| `-c, --clipboard`       | Copy the result instead of committing.                                      |
+| `-n, --no-verify`       | Bypass pre-commit hooks.                                                    |
+| `-p, --prompt <text>`   | Add instructions for the model.                                             |
+| `-x, --exclude <files>` | Exclude files from the diff.                                                |
+| `-v, --version`         | Print the version.                                                          |
+
+Unknown flags pass to `git commit`.
+
+## Configuration
+
+`aicommits config` prints configured values. `aicommits config set key=value` writes them to `~/.aicommits`.
+
+Keys: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `type`, `locale`, `max-length`, `max-output-tokens`, `timeout`.
+
+The base URL selects the provider preset. There is no separate provider key.
+
+## Providers
+
+`aicommits setup` offers presets for Command Code, OpenAI, Anthropic, Together AI, Groq, xAI, OpenRouter, Ollama, LM Studio, and Custom. Preset definitions live in `src/utils/providers.ts`.
+
+Command Code routes Claude models to Anthropic Messages. Other models use chat completions with `response_format: json_schema`. Requests omit `reasoning_effort`, and `CMD_ZDR=1` adds the zero-data-retention header.
 
 ## Development
 
 ```bash
-git clone https://github.com/jerryshell/aicommits.git
-cd aicommits
 bun install
-bun run build
-bun link
-bun run verify   # format check, lint, typecheck, and tests
+bun run verify
 ```
 
-## Commands
+`verify` runs format check, lint, type check, and tests. Integration tests skip when their API key is missing. `bun run build` writes `dist/cli.mjs`.
 
-| Command            | Description                                 |
-| ------------------ | ------------------------------------------- |
-| `aicommits`        | Generate commit message from staged changes |
-| `aicommits setup`  | Configure API endpoint and key              |
-| `aicommits model`  | Select or change AI model                   |
-| `aicommits pr`     | Generate PR from branch diff                |
-| `aicommits config` | View/edit config                            |
-| `aicommits hook`   | Install git hooks                           |
+## License
 
-## Flags
-
-| Flag                    | Description                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| `-g, --generate <n>`    | Number of messages to generate                                                  |
-| `-t, --type <format>`   | Format: `plain`, `conventional`, `conventional+body`, `gitmoji`, `subject+body` |
-| `-a, --all`             | Auto-stage all tracked changes                                                  |
-| `-y, --yes`             | Skip confirmation                                                               |
-| `-c, --clipboard`       | Copy message to clipboard instead of committing                                 |
-| `-n, --no-verify`       | Bypass pre-commit hooks                                                         |
-| `--description`         | Include a generated commit body (plain/conventional gain a body)                |
-| `-p, --prompt <text>`   | Custom prompt for the LLM                                                       |
-| `-x, --exclude <files>` | Files to exclude from AI analysis                                               |
-
-## Providers
-
-Any OpenAI-compatible endpoint works. `aicommits setup` offers presets for **Command Code**, **OpenAI**, **Anthropic**, **Together AI**, **Groq**, **xAI**, **OpenRouter**, **Ollama**, and **LM Studio**, then prefills the endpoint, model list, and request timeout. Ollama and LM Studio need no API key. Pick **Custom** to use any other OpenAI-compatible endpoint (vLLM, a proxy, etc.).
-
-Hosted providers default to a 10-second request timeout; Command Code, Together AI, and local models get 60 seconds. Override it with `aicommits config set timeout=30000`.
-
-### Command Code
-
-[Command Code](https://commandcode.ai) exposes OpenAI Chat Completions and Anthropic Messages behind one key. During setup, choose **Command Code** and paste an API key from [Studio](https://commandcode.ai/studio/):
-
-```bash
-aicommits setup
-# Provider: Command Code
-# Endpoint: https://api.commandcode.ai/provider/v1
-# API key:  <your key>
-```
-
-The adapter handles Command Code's wire-protocol differences automatically:
-
-- Claude models (`claude-*`) go to `/provider/v1/messages`; every other model uses `/provider/v1/chat/completions`.
-- Structured output uses `response_format: json_schema`, because Command Code rejects `{"type":"json_object"}` upstream.
-- `reasoning_effort` is omitted: Command Code rejects `"none"` and rejects any value on models that cannot disable thinking.
-- `CMD_ZDR=1` sends `x-cmd-zdr: 1` to enforce zero data retention.
-
-Other endpoints use their preset behavior; custom URLs keep the generic OpenAI-compatible behavior.
+MIT

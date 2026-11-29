@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   isInvalidJsonResponseError,
   isModelUnavailableError,
-  isToolUnsupportedError,
   toKnownError,
 } from "../src/utils/error.js";
 
@@ -23,24 +22,6 @@ describe("error classifiers", () => {
   test("does not treat unrelated API failures as unavailable models", () => {
     const error = Object.assign(new Error("Service unavailable"), { statusCode: 503 });
     expect(isModelUnavailableError(error)).toBe(false);
-  });
-
-  test("recognizes rejected tool parameters", () => {
-    const error = Object.assign(new Error("Generation failed"), {
-      cause: {
-        responseBody: JSON.stringify({
-          error: { message: "Unsupported parameter: 'tools'" },
-        }),
-      },
-    });
-    expect(isToolUnsupportedError(error)).toBe(true);
-  });
-
-  test("does not treat unrelated bad requests as tool incompatibility", () => {
-    expect(isToolUnsupportedError(new Error("Invalid parameter: temperature"))).toBe(false);
-    expect(
-      isToolUnsupportedError(new Error("Model called tool 'search' which is not available")),
-    ).toBe(false);
   });
 
   test("recognizes malformed provider JSON through the cause chain", () => {

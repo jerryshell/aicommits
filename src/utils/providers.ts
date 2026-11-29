@@ -46,6 +46,8 @@ type ProviderPreset = {
   headers?: Record<string, string>;
 };
 
+export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
+
 const chatModelIds = (models: ModelEntry[]) =>
   models
     .filter((model) => !model.type || model.type === "chat" || model.type === "language")
@@ -75,7 +77,7 @@ const PROVIDER_PRESETS: ProviderPreset[] = [
     id: "openai",
     label: "OpenAI",
     hint: "api.openai.com",
-    baseUrl: "https://api.openai.com/v1",
+    baseUrl: DEFAULT_OPENAI_BASE_URL,
     supportsReasoningEffort: true,
     requiresApiKey: true,
     defaultTimeout: 10_000,
@@ -233,7 +235,7 @@ const matchesPreset = (baseUrl: string, preset: ProviderPreset): boolean => {
   );
 };
 
-// Resolve by origin so different ports and providers on localhost stay distinct.
+// Match host and port so providers on localhost stay distinct.
 export const resolveProvider = (baseUrl?: string): ProviderPreset => {
   if (!baseUrl) return CUSTOM_PROVIDER;
   return PROVIDER_PRESETS.find((preset) => matchesPreset(baseUrl, preset)) ?? CUSTOM_PROVIDER;

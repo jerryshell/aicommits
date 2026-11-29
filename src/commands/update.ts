@@ -12,19 +12,9 @@ interface PackageManagerInfo {
   updateCommand: string;
 }
 
-// Determine the dist tag based on current version
-// Versions with prerelease (e.g., 2.0.0-develop.5) use 'develop' tag
-// Stable versions use 'latest' tag
+// Prerelease versions use the develop tag; stable versions use latest.
 function getDistTag(version: string): string {
-  // Skip for development/semantic-release versions
-  if (version === "0.0.0-semantic-release" || version.includes("semantic-release")) {
-    return "latest";
-  }
-  // If version has prerelease identifier (contains '-'), use 'develop' tag
-  if (version.includes("-")) {
-    return "develop";
-  }
-  return "latest";
+  return version.includes("-") ? "develop" : "latest";
 }
 
 function detectPackageManager(distTag: string): PackageManagerInfo {

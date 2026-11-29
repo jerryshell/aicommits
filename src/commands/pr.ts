@@ -9,7 +9,11 @@ import { makeProvider } from "../utils/openai.js";
 import { getFallbackModel, getReasoningSettings } from "../utils/providers.js";
 import { isModelUnavailableError, KnownError, handleCommandError } from "../utils/error.js";
 import { isInteractive } from "../utils/headless.js";
-import { MAX_DIFF_LENGTH, DIFF_TRUNCATED_SUFFIX } from "../utils/constants.js";
+import {
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  DIFF_TRUNCATED_SUFFIX,
+  MAX_DIFF_LENGTH,
+} from "../utils/constants.js";
 
 type GitProvider = "github" | "gitlab" | "bitbucket" | "azure";
 
@@ -174,7 +178,7 @@ export default command(
             "Generate a concise PR title based on the following git diff. The title should be under 72 characters.",
           prompt: diff,
           maxRetries: 2,
-          maxOutputTokens: 2048,
+          maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
           ...reasoningSettings,
         });
 
@@ -184,7 +188,7 @@ export default command(
             "Generate a concise PR description based on the following git diff. Format using Markdown with headings like ### Summary, ### Changes, ### Review Notes. Provide a high-level summary of the changes, what was implemented or fixed, and any specific details reviewers should consider. Avoid listing individual files.",
           prompt: diff,
           maxRetries: 2,
-          maxOutputTokens: 2048,
+          maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
           ...reasoningSettings,
         });
 
